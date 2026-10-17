@@ -52,6 +52,8 @@ Settings shows each key as Set / Not set. Model IDs, unit prices, spending ceili
 
 Language, voice and the illustration model are always chosen by you: the wizard asks for the language, for a voice you can listen to and confirm, and for the image model with its price per image; generation will not start without them (also for demos and batches).
 
+Styles: four built in, and you can add your own in the Style Library by describing it in words, pasting JSON, copying a style or picking colours from an image. Captions: pick the font, letter case (ALL CAPS, all lower, Title Case), colours, background box or outline, size and position for each video.
+
 The editor has three panes: storyboard (drag to reorder, split, merge, regenerate one scene), a live Remotion preview with waveform timeline, safe-area guides and caption controls, and scene details (visual prompt, transition, motion, style override, image upload, duration).
 
 Exports: MP4 (H.264 + AAC, 1080×1920, 30 fps), SRT, narration audio, a JSON manifest, and a zipped project package.
@@ -64,7 +66,7 @@ Exports: MP4 (H.264 + AAC, 1080×1920, 30 fps), SRT, narration audio, a JSON man
 | `npm run dev:web` / `npm run worker` | Run them separately |
 | `npm run stop` | Stop web UI and worker |
 | `npm run build && npm start` | Production build and run |
-| `npm test` | 129 unit and integration tests (Vitest, isolated temp data) |
+| `npm test` | 155 unit and integration tests (Vitest, isolated temp data) |
 | `npm run test:e2e` | Browser tests at 1280 px (Playwright + Chrome). `E2E_GENERATE=1` adds the full ~3 minute DEMO render |
 | `npm run typecheck`, `npm run lint` | Static checks |
 | `npm run demo` | Render a DEMO video from the command line (`npm run demo -- tr samples`) |

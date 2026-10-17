@@ -11,6 +11,8 @@ async function main() {
   const { getDb } = await import("../lib/db");
   const { claimNextJob, countRunningJobs, getSettings, requeueInterruptedJobs, setWorkerStatus } = await import("../lib/db/repo");
   const { executeJob } = await import("../lib/pipeline/produce");
+  // registers the database loader for user-added styles before any job resolves one
+  await import("../lib/styles");
   const { KEY_NAMES, envFilePath, readEnvKeys } = await import("../lib/envfile");
 
   ensureDataDirs();

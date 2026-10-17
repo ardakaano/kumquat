@@ -1,4 +1,4 @@
-import { STYLE_PRESETS } from "./styles";
+import { artKindOf, getPreset, type StylePreset } from "./styles";
 import type { StyleId } from "./types";
 
 type Role = "ink" | "accent" | "accent2" | "muted" | "paper";
@@ -208,11 +208,14 @@ export interface DemoArtOptions {
   width: number;
   height: number;
   label?: string;
+  /** Use this preset instead of looking the id up (unsaved styles in the editor). */
+  preset?: StylePreset;
 }
 
 export function renderDemoArtSvg(opts: DemoArtOptions): string {
-  const { style, width: W, height: H } = opts;
-  const preset = STYLE_PRESETS[style];
+  const { width: W, height: H } = opts;
+  const preset = opts.preset ?? getPreset(opts.style);
+  const style = artKindOf(preset);
   const pal = preset.palette;
   const rng = rngFrom(opts.seed * 2654435761);
   const motif = pickMotif(opts.prompt, rng);

@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { mediaUrl } from "@/components/common/api";
 import type { Bundle, BundleScene } from "@/components/common/types";
 import { TONE_CLASS, sceneBadge } from "./sceneStatus";
-import { STYLE_PRESETS } from "@/shared/styles";
+import { getPreset } from "@/shared/styles";
 import { cn } from "@/lib/utils";
 
 function Card({
@@ -34,7 +34,7 @@ function Card({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: scene.id });
   const badge = sceneBadge(scene, bundle.sceneNeeds[scene.id]);
   const src = mediaUrl(bundle.project.id, scene.imageAssetId);
-  const paper = STYLE_PRESETS[scene.styleOverride ?? bundle.project.style].palette.paper;
+  const paper = getPreset(scene.styleOverride ?? bundle.project.style).palette.paper;
   const portrait = bundle.project.format === "9:16";
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("relative list-none", isDragging && "z-10 opacity-80")}>
@@ -71,7 +71,7 @@ function Card({
             <span className={cn("rounded-full border px-2 py-px text-[10px] font-medium", TONE_CLASS[badge.tone])}>{badge.label}</span>
             <span className="font-mono text-[10px] text-muted-foreground">{(scene.durationMs / 1000).toFixed(1)}s</span>
             <span className="font-mono text-[10px] text-muted-foreground">{scene.transition}</span>
-            {scene.styleOverride ? <span className="rounded border border-border px-1 font-mono text-[9px] text-muted-foreground">{STYLE_PRESETS[scene.styleOverride].name}</span> : null}
+            {scene.styleOverride ? <span className="rounded border border-border px-1 font-mono text-[9px] text-muted-foreground">{getPreset(scene.styleOverride).name}</span> : null}
           </div>
           {scene.error ? <p className="line-clamp-2 text-[10.5px] text-destructive">{scene.error}</p> : null}
         </div>

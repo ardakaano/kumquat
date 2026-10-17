@@ -21,6 +21,7 @@ import { fetchArticle } from "./importers/url";
 import { keyStatus } from "./providers/types";
 import { ApiError, approveScriptAndBuild, createDraft, draftScript, planGeneration, settingsWpm, startGeneration, toCard, updateProject } from "./projects";
 import { parseBatchCsv, type BatchRow } from "@/shared/batch";
+import { listAllStyles } from "./styles";
 import { toCsv } from "@/shared/csv";
 import { toCents } from "@/shared/costs";
 import { segmentScript, slugify, spokenText } from "@/shared/script";
@@ -66,7 +67,7 @@ function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean, imageU
 
 export function previewBatch(csv: string, opts: { demo?: boolean; imageModel?: string } = {}) {
   const settings = getSettings();
-  const { rows, issues, columns } = parseBatchCsv(csv, defaultsFor(settings));
+  const { rows, issues, columns } = parseBatchCsv(csv, defaultsFor(settings), listAllStyles().map((s) => ({ id: s.id, name: s.name })));
   const keys = keyStatus();
   const model = opts.imageModel?.trim() || settings.models.image;
   const imageUsd = imageCostPerImageUsd(model, settings.prices.imageUsd);

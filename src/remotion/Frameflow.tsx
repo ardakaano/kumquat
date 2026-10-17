@@ -13,7 +13,9 @@ import {
 } from "remotion";
 import { groupPhrases, type Phrase } from "../shared/captions";
 import { musicVolumeAt, type RenderProps, type RenderScene } from "../shared/render";
-import { getPreset, type CaptionTreatment } from "../shared/styles";
+import { applyCase, getPreset, registerStyles, textCaseOf, type CaptionTreatment } from "../shared/styles";
+import { captionBoxCss, captionTextCss } from "../shared/caption-css";
+import { fontOf } from "../shared/fonts";
 import { SANS, loadFonts } from "./fonts";
 
 const ease = Easing.bezier(0.45, 0.05, 0.3, 1);
@@ -172,25 +174,17 @@ const CaptionLayer: React.FC<{ props: RenderProps }> = ({ props }) => {
     return a;
   })();
 
-  const plate = t.plate ? hexToRgba(t.plate, t.plateOpacity) : "transparent";
-  const common: React.CSSProperties = {
-    fontFamily: SANS,
-    fontWeight: t.weight,
-    color: t.color,
-    fontSize: size,
-    lineHeight: 1.18,
-    textAlign: "center",
-    textTransform: t.uppercase ? "uppercase" : "none",
-    letterSpacing: t.uppercase ? "0.02em" : "-0.01em",
-  };
+  const common = captionTextCss(t, size) as React.CSSProperties;
+  const textCase = textCaseOf(t);
+  const cased = (s: string) => applyCase(s, textCase, props.language ?? "en");
 
   if (t.style === "word") {
     const w = phrase.words[activeIdx];
     const pop = interpolate(ms, [w.startMs, w.startMs + 110], [0.88, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.6)) });
     return (
       <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: bottom }}>
-        <div style={{ ...common, background: plate, padding: `${size * 0.18}px ${size * 0.42}px`, borderRadius: size * 0.22, transform: `scale(${pop})`, maxWidth }}>
-          <span style={{ color: t.highlight === t.color ? t.color : t.color }}>{w.text.replace(/[.,;:!?…]+$/, "")}</span>
+        <div style={{ ...common, ...(captionBoxCss(t, size, "word") as React.CSSProperties), transform: `scale(${pop})`, maxWidth }}>
+          <span>{cased(w.text.replace(/[.,;:!?…]+$/, ""))}</span>
         </div>
       </AbsoluteFill>
     );
@@ -201,10 +195,8 @@ const CaptionLayer: React.FC<{ props: RenderProps }> = ({ props }) => {
       <div
         style={{
           ...common,
+          ...(captionBoxCss(t, size, "phrase") as React.CSSProperties),
           maxWidth,
-          background: plate,
-          padding: `${size * 0.28}px ${size * 0.5}px`,
-          borderRadius: size * 0.3,
           opacity: enter,
           transform: `translateY(${(1 - enter) * size * 0.25}px)`,
           textWrap: "balance",
@@ -212,7 +204,7 @@ const CaptionLayer: React.FC<{ props: RenderProps }> = ({ props }) => {
       >
         {phrase.words.map((w, i) => (
           <span key={i} style={{ color: !classic && i === activeIdx ? t.highlight : t.color, opacity: classic || i <= activeIdx ? 1 : 0.7 }}>
-            {w.text}
+            {cased(w.text)}
             {i < phrase.words.length - 1 ? " " : ""}
           </span>
         ))}
@@ -235,7 +227,7 @@ const HookTitle: React.FC<{ props: RenderProps }> = ({ props }) => {
     <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "flex-start", padding: `${props.height * 0.12}px ${props.width * 0.08}px` }}>
       <div
         style={{
-          fontFamily: SANS,
+          fontFamily: props.captions.treatment ? fontOf(props.captions.treatment.font).stack : SANS,
           fontWeight: 700,
           letterSpacing: "-0.03em",
           fontSize: base * 0.082,
@@ -281,6 +273,8 @@ export const SafeAreaGuides: React.FC<{ width: number; height: number }> = ({ wi
 };
 
 export const Frameflow: React.FC<RenderProps> = (props) => {
+  // user-added styles travel with the props; the renderer has no database
+  registerStyles(props.styles);
   useFonts(props.baseUrl);
   const { fps } = useVideoConfig();
   const preset = getPreset(props.styleId);

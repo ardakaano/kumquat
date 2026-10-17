@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { getDb } from "./db";
+import { ApiError } from "./errors";
+import { assertStyleExists } from "./styles";
 import {
   activeJobFor,
   addAsset,
@@ -40,6 +42,7 @@ import { keyPresent, keyStatus } from "./providers/types";
 import { getScriptProvider } from "./providers/registry";
 import { buildStoryboard } from "./pipeline/storyboard";
 import { addActualCost, refreshEstimate } from "./costs";
+import { customStylesFor } from "@/shared/render";
 import { estimateCost, sceneNeedsImage, suggestedMaxSpendCents, toCents } from "@/shared/costs";
 import { imageCostPerImageUsd, imageModelFor } from "@/shared/image-models";
 import { deriveSteps, isRunning, nextActionFor } from "@/shared/state";
@@ -72,15 +75,7 @@ import {
   type Transition,
 } from "@/shared/types";
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-    public readonly code?: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 const conflict = (m: string, code?: string) => new ApiError(409, m, code);
 const bad = (m: string, code?: string) => new ApiError(400, m, code);
@@ -119,6 +114,7 @@ function deriveTitle(input: CreateInput) {
 }
 
 export function createDraft(input: CreateInput) {
+  assertStyleExists(input.style);
   const title = deriveTitle(input);
   const script = input.scriptText ? normalizeScript(input.scriptText) : "";
   const settings = getSettings();
@@ -196,6 +192,7 @@ export function updateProject(id: string, input: UpdateInput): Project {
     if (input.options?.voiceConfirmed === undefined) options = { ...options, voiceConfirmed: false };
   }
   if (input.style && input.style !== p.style) {
+    assertStyleExists(input.style);
     patch.style = input.style;
     options = { ...options, styleBible: { ...options.styleBible, presetId: input.style } };
   }
@@ -401,6 +398,7 @@ export function updateScene(projectId: string, sceneId: string, input: ScenePatc
     if (scene.imageAssetId && scene.imageSource !== "uploaded" && input.visualPrompt !== scene.visualPrompt) patch.imageStatus = "stale";
   }
   if (input.styleOverride !== undefined) {
+    if (input.styleOverride) assertStyleExists(input.styleOverride);
     patch.styleOverride = input.styleOverride;
     if (scene.imageAssetId && scene.imageSource !== "uploaded" && input.styleOverride !== scene.styleOverride) patch.imageStatus = "stale";
   }
@@ -658,6 +656,7 @@ export function getBundle(projectId: string) {
   const lastJob = lastJobFor(projectId, db);
   const shownJob = job ?? lastJob;
   const steps = deriveSteps({ project, scenes, settings, activeJob: job, lastJob });
+  const styles = customStylesFor(project, scenes);
   const verbatim = verifyVerbatim(project.scriptText, scenes.map((s) => s.text));
   const assets = listAssets(projectId, undefined, db)
     .filter((a) => ["image", "music", "thumbnail", "video", "srt", "manifest", "zip", "audio", "audio-normalized", "waveform", "document", "reference"].includes(a.kind))
@@ -670,6 +669,8 @@ export function getBundle(projectId: string) {
   const wpm = settingsWpm(settings, project.language);
   return {
     project: { ...project, steps },
+    /** User-added styles this project uses; the editor registers them so the player can resolve them. */
+    styles,
     scenes,
     assets,
     job: shownJob,

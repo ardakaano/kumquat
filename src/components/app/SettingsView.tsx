@@ -8,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { api, useApi } from "@/components/common/api";
 import { ErrorNote, Field, NativeSelect, Note, PageHeader, Spinner } from "@/components/common/ui";
-import { STYLE_PRESETS } from "@/shared/styles";
-import { CAPTION_STYLES, FORMATS, LANGUAGES, STYLE_IDS, type AppSettings } from "@/shared/types";
+import { CAPTION_STYLES, FORMATS, LANGUAGES, type AppSettings } from "@/shared/types";
+import { useStyles } from "@/components/common/styles";
 
 interface Payload {
   settings: AppSettings;
@@ -144,6 +144,7 @@ function KeyField({ name, set, usedFor, onChanged }: { name: string; set: boolea
 
 export function SettingsView() {
   const { data, error, loading, refresh } = useApi<Payload>("/api/settings");
+  const { styles: styleList } = useStyles();
   const [draft, setDraft] = useState<AppSettings | null>(null);
   const [saving, setSaving] = useState(false);
   const [newModel, setNewModel] = useState("");
@@ -274,7 +275,7 @@ export function SettingsView() {
             <Field label="Türkçe words per minute" htmlFor="w-tr"><Num id="w-tr" value={draft.speaking.wpmTr} min={90} max={220} onChange={(n) => set("speaking", { wpmTr: n })} /></Field>
             <div />
             <Field label="Default language" htmlFor="d-lang"><NativeSelect id="d-lang" value={draft.defaults.language} onChange={(e) => set("defaults", { language: e.target.value as AppSettings["defaults"]["language"] })}>{LANGUAGES.map((l) => <option key={l} value={l}>{l === "tr" ? "Türkçe" : "English"}</option>)}</NativeSelect></Field>
-            <Field label="Default style" htmlFor="d-style"><NativeSelect id="d-style" value={draft.defaults.style} onChange={(e) => set("defaults", { style: e.target.value as AppSettings["defaults"]["style"] })}>{STYLE_IDS.map((s) => <option key={s} value={s}>{STYLE_PRESETS[s].name}</option>)}</NativeSelect></Field>
+            <Field label="Default style" htmlFor="d-style"><NativeSelect id="d-style" value={draft.defaults.style} onChange={(e) => set("defaults", { style: e.target.value as AppSettings["defaults"]["style"] })}>{styleList.map((s) => <option key={s.id} value={s.id}>{s.name}{s.custom ? " (yours)" : ""}</option>)}</NativeSelect></Field>
             <Field label="Default format" htmlFor="d-fmt"><NativeSelect id="d-fmt" value={draft.defaults.format} onChange={(e) => set("defaults", { format: e.target.value as AppSettings["defaults"]["format"] })}>{FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}</NativeSelect></Field>
             <Field label="Default length (seconds)" htmlFor="d-len"><Num id="d-len" value={draft.defaults.targetSeconds} min={10} max={300} onChange={(n) => set("defaults", { targetSeconds: n })} /></Field>
             <Field label="Default captions" htmlFor="d-cap"><NativeSelect id="d-cap" value={draft.defaults.captionStyle} onChange={(e) => set("defaults", { captionStyle: e.target.value as AppSettings["defaults"]["captionStyle"] })}>{CAPTION_STYLES.map((c) => <option key={c} value={c}>{c}</option>)}</NativeSelect></Field>

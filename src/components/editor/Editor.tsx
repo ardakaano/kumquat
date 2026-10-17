@@ -19,6 +19,7 @@ import { DetailsPane, type Ops } from "./DetailsPane";
 import { GenerateDialog, RegenerateDialog } from "./GenerateDialog";
 import { StoryboardPane } from "./StoryboardPane";
 import { isRunning } from "@/shared/state";
+import { registerStyles } from "@/shared/styles";
 import { formatDuration } from "@/shared/format";
 import type { Format, StepStatus } from "@/shared/types";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,8 @@ export function Editor({ projectId }: { projectId: string }) {
   const { data: bundle, error, setData, refresh } = useApi<Bundle>(`/api/projects/${projectId}`, {
     interval: (d) => (d?.activeJob || (d && isRunning(d.project.status)) ? 1000 : 5000),
   });
+  // user-added styles must resolve before the player props are built
+  if (bundle) registerStyles(bundle.styles);
   const playerRef = useRef<PlayerRef | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<number | null>(null);

@@ -30,6 +30,8 @@ import { Bar } from "@/components/common/Bar";
 import { ErrorNote, Field, NativeSelect, Note, PageHeader, Segmented } from "@/components/common/ui";
 import { LanguageConfirm, VoicePicker } from "@/components/common/Confirmations";
 import { ImageModelPicker } from "@/components/common/ImageModelPicker";
+import { CaptionDesigner } from "@/components/common/CaptionDesigner";
+import { useStyles } from "@/components/common/styles";
 import { Dropzone } from "./Dropzone";
 import { RewriteDialog } from "./RewriteDialog";
 import { StylePicker } from "./StylePicker";
@@ -39,8 +41,8 @@ import { estimateSpeakingMs, countWords, findTags, normalizeScript } from "@/sha
 import { SAMPLE_SCRIPTS } from "@/shared/samples";
 import { approxSceneCount } from "@/shared/image-models";
 import { templateById } from "@/shared/templates";
-import { STYLE_PRESETS } from "@/shared/styles";
-import { CAPTION_STYLES, STYLE_IDS, type AppSettings, type CaptionStyle, type Format, type InputMode, type Language, type StyleId } from "@/shared/types";
+import { getPreset } from "@/shared/styles";
+import { CAPTION_STYLES, type AppSettings, type CaptionLook, type CaptionStyle, type Format, type InputMode, type Language, type StyleId } from "@/shared/types";
 
 const STEPS = ["Mode", "Source", "Settings", "Illustrations", "Script", "Storyboard"] as const;
 
@@ -68,6 +70,7 @@ interface Form {
   targetSeconds: number;
   demo: boolean;
   captionStyle: CaptionStyle;
+  captionLook: CaptionLook;
   hookTitle: boolean;
   music: boolean;
   voiceId: string;
@@ -97,6 +100,7 @@ const INITIAL: Form = {
   targetSeconds: 45,
   demo: true,
   captionStyle: "auto",
+  captionLook: {},
   hookTitle: false,
   music: false,
   voiceId: "",
@@ -184,6 +188,7 @@ export function NewVideoWizard() {
   const booted = useRef(false);
 
   const upd = useCallback((p: Partial<Form>) => setF((s) => ({ ...s, ...p })), []);
+  useStyles();
   const { data: health } = useApi<Health>("/api/health");
   const { data: settingsData } = useApi<{ settings: AppSettings }>("/api/settings");
   const settings = settingsData?.settings;
@@ -205,7 +210,7 @@ export function NewVideoWizard() {
     const tpl = templateById(params.get("template"));
     if (tpl) Object.assign(next, { mode: tpl.mode, language: tpl.language, style: tpl.style, format: tpl.format, targetSeconds: tpl.targetSeconds, captionStyle: tpl.captionStyle, hookTitle: tpl.hookTitle });
     const styleParam = params.get("style");
-    if (styleParam && (STYLE_IDS as readonly string[]).includes(styleParam)) next.style = styleParam as StyleId;
+    if (styleParam && /^[a-z0-9][a-z0-9-]{1,47}$/.test(styleParam)) next.style = styleParam as StyleId;
     const modeParam = params.get("mode");
     if (modeParam && MODES.some((m) => m.id === modeParam)) next.mode = modeParam as InputMode;
     setF((s) => ({ ...s, ...next }));
@@ -229,6 +234,7 @@ export function NewVideoWizard() {
             targetSeconds: p.targetSeconds,
             demo: p.demo,
             captionStyle: p.options.captionStyle,
+            captionLook: p.options.captionLook ?? {},
             hookTitle: p.options.hookTitle,
             music: p.options.music.enabled,
             voiceId: p.options.voiceId,
@@ -294,6 +300,7 @@ export function NewVideoWizard() {
 
   const buildOptions = () => ({
     captionStyle: f.captionStyle,
+    captionLook: f.captionLook,
     hookTitle: f.hookTitle,
     music: { enabled: f.music, assetId: null as string | null },
     voiceId: f.voiceId,
@@ -746,7 +753,7 @@ export function NewVideoWizard() {
               <Note>Audio to Video uses your recording as the narration, so there is no voice to choose.</Note>
             )}
 
-            <Field label="Visual style" hint={STYLE_PRESETS[f.style].tagline}>
+            <Field label="Visual style" hint={getPreset(f.style).tagline}>
               <StylePicker value={f.style} onChange={(s) => upd({ style: s })} />
             </Field>
 
@@ -761,6 +768,16 @@ export function NewVideoWizard() {
                 <label className="flex items-center gap-3 text-[13px]"><Switch checked={f.music} onCheckedChange={(v) => upd({ music: v })} aria-label="Background music" /> Background music, ducked under the voice<span className="text-[11.5px] text-muted-foreground">{f.demo ? "(a quiet synthetic bed in DEMO)" : "(upload a track you have the rights to in the editor)"}</span></label>
               </div>
             </div>
+
+            {f.captionStyle !== "off" ? (
+              <section aria-labelledby="cap-look-h" className="panel space-y-4 p-5">
+                <div>
+                  <h2 id="cap-look-h" className="text-[14px] font-semibold">Caption look</h2>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">Starts from the visual style. Change the font, letter case, colours, background and size; anything you leave alone follows the style.</p>
+                </div>
+                <CaptionDesigner look={f.captionLook} onChange={(look) => upd({ captionLook: look })} styleId={f.style} captionStyle={f.captionStyle} language={f.language} format={f.format} />
+              </section>
+            ) : null}
 
             <div className={cn("rounded-2xl border p-5", f.demo ? "border-warning/40 bg-warning/5" : "border-border bg-panel")}>
               <div className="flex items-start gap-3">
@@ -921,7 +938,7 @@ export function NewVideoWizard() {
                 <div className="eyebrow">Settings</div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Mode</span><span>{MODES.find((m) => m.id === f.mode)?.title}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Language</span><span>{f.language === "tr" ? "Türkçe" : "English"}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Style</span><span>{STYLE_PRESETS[f.style].name}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Style</span><span>{getPreset(f.style).name}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Format</span><span>{f.format}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Providers</span><span>{f.demo ? "DEMO (local)" : "Live"}</span></div>
                 <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">Illustrations</span><span className="truncate font-mono text-[11.5px]">{f.demo ? "DEMO art" : f.imageModel || "—"}</span></div>

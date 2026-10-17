@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { MOTIONS, TRANSITIONS, type Claim } from "@/shared/types";
+import { MOTIONS, STYLE_IDS, TRANSITIONS, type Claim } from "@/shared/types";
 import { countWords } from "@/shared/script";
 import { errorFromStatus, networkError } from "./http";
 import { localDirections } from "./demo/script";
@@ -38,6 +38,18 @@ const DraftSchema = z.object({
 });
 
 const RewriteSchema = z.object({ script: z.string() });
+
+const HEX = z.string().describe("hex colour like #EEE5D3");
+const StyleDraftSchema = z.object({
+  name: z.string(),
+  tagline: z.string(),
+  prompt: z.string(),
+  negative: z.string(),
+  basedOn: z.enum(STYLE_IDS),
+  palette: z.object({ paper: HEX, ink: HEX, accent: HEX, accent2: HEX, muted: HEX }),
+  caption: z.object({ style: z.enum(["phrase", "word", "classic"]), uppercase: z.boolean(), color: HEX, highlight: HEX, plate: HEX }),
+  motion: z.array(z.enum(MOTIONS)),
+});
 
 export interface AnthropicConfig {
   apiKey?: string;
@@ -252,6 +264,32 @@ export class AnthropicScriptProvider implements ScriptProvider {
       const out = msg.parsed_output;
       if (!out?.script.trim()) throw new ProviderError("Claude returned an empty rewrite.", "anthropic", "bad_request");
       return { script: out.script.trim(), usage: this.usage(msg.usage) };
+    } catch (e) {
+      throw toProviderError(e);
+    }
+  }
+
+  /** A complete visual style from a plain description (any language). Small and bounded: max 1200 output tokens. */
+  async draftStyle(req: { name: string; description: string; builtIns: { id: string; name: string; tagline: string }[]; signal?: AbortSignal }) {
+    const system = [
+      "You design visual styles for Frameflow, a studio that turns narration into short illustrated videos. Each scene gets one generated still image.",
+      "From the user's description (any language) write a style:",
+      "- prompt: an English image-model style scaffold of 25 to 60 words describing medium, line, shading, texture, palette and mood. No subject matter, no scene, no people or places: it is appended to every scene's own description. Ask for a calm lower third for subtitles.",
+      "- negative: an English, comma-separated avoid list; always include text, lettering, watermark, logos.",
+      "- palette: five hex colours that fit the description (paper = background, ink = darkest line colour, accent, accent2, muted).",
+      "- caption: subtitle look that suits the style; plate is the subtitle background colour, readable against the text colour.",
+      "- basedOn: the closest built-in style (used for placeholder art and defaults).",
+      "- tagline: one short English sentence a person reads in the library. Keep the user's name if given.",
+    ].join("\n");
+    const user = JSON.stringify({ name: req.name || undefined, description: req.description, builtInStyles: req.builtIns });
+    try {
+      const msg = await this.client().messages.parse(
+        { model: this.model, max_tokens: 1200, system, messages: [{ role: "user", content: user }], output_config: { format: zodOutputFormat(StyleDraftSchema) } },
+        { signal: req.signal },
+      );
+      const style = msg.parsed_output;
+      if (!style) throw new ProviderError("Claude returned no style.", "anthropic", "bad_request");
+      return { style, usage: this.usage(msg.usage) };
     } catch (e) {
       throw toProviderError(e);
     }

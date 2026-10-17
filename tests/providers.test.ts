@@ -215,6 +215,19 @@ describe("Anthropic adapter", () => {
     expect(out.claims[0].verified).toBe(false);
   });
 
+  it("drafts a style from words with a small, bounded structured call", async () => {
+    const style = { name: "Minyatür", tagline: "Flat Ottoman miniature.", prompt: "ottoman miniature painting, flat perspective, gold leaf", negative: "text, watermark, lettering, photo", basedOn: "vintage-engraving", palette: { paper: "#F1E6CC", ink: "#2A1E14", accent: "#B0302A", accent2: "#1F2D5A", muted: "#9C8A6A" }, caption: { style: "classic", uppercase: false, color: "#F1E6CC", highlight: "#D4A84A", plate: "#2A1E14" }, motion: ["zoom-in"] };
+    const parse = vi.fn(async () => ({ parsed_output: style, usage: { input_tokens: 900, output_tokens: 400 } }));
+    const p = new AnthropicScriptProvider({ model: "claude-test", client: { messages: { parse } } as never });
+    const out = await p.draftStyle({ name: "Minyatür", description: "Osmanlı minyatürü, altın varak", builtIns: [{ id: "vintage-engraving", name: "Vintage Engraving", tagline: "x" }] });
+    expect(out.style.prompt).toMatch(/ottoman miniature/);
+    expect(out.usage).toEqual({ inputTokens: 900, outputTokens: 400 });
+    const sent = (parse.mock.calls[0] as unknown as [{ max_tokens: number; system: string; messages: { content: string }[] }])[0];
+    expect(sent.max_tokens).toBeLessThanOrEqual(1200);
+    expect(sent.system).toMatch(/No subject matter/);
+    expect(sent.messages[0].content).toContain("altın varak");
+  });
+
   it("requires a key when no client is injected", async () => {
     const p = new AnthropicScriptProvider({ model: "m" });
     await expect(p.rewrite({ script: "a", language: "en", mode: "polish" })).rejects.toMatchObject({ kind: "auth" });

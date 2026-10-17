@@ -200,6 +200,50 @@ describe("API", () => {
     expect(blank.settings.imageModel).toBe(blank.settings.defaultImageModel);
   });
 
+  it("style library API: list, add with readable errors, refuse deleting a style in use", async () => {
+    const list = await import("@/app/api/styles/route");
+    const one = await import("@/app/api/styles/[id]/route");
+    const imp = await import("@/app/api/styles/import/route");
+    const body = await j(await list.GET(call("/api/styles")));
+    expect(body.styles.slice(0, 4).map((s: { id: string }) => s.id)).toEqual(["sketchy-halftone", "risograph-editorial", "vintage-engraving", "minimal-illustrated"]);
+    expect(body.ai).toMatchObject({ available: false });
+
+    const bad = await list.POST(call("/api/styles", "POST", { style: { name: "Bad", palette: { ink: "black" } } }));
+    expect(bad.status).toBe(400);
+    expect((await j(bad)).error).toMatch(/prompt: prompt is required[\s\S]*palette\.ink: use a hex colour/);
+
+    const name = `Api Style ${Math.random().toString(36).slice(2, 6)}`;
+    const made = await list.POST(call("/api/styles", "POST", { style: { name, prompt: "charcoal drawing on toned paper, smudged shadows" }, source: "text" }));
+    expect(made.status).toBe(201);
+    const { style } = await j(made);
+    const r = await routes();
+    const p = await r.projects.POST(call("/api/projects", "POST", { mode: "script", language: "en", style: style.id, format: "9:16", targetSeconds: 45, demo: true, scriptText: sample.script, options: CONFIRMED }));
+    expect(p.status).toBe(201);
+    const pid = (await j(p)).project.id;
+    const del = await one.DELETE(call(`/api/styles/${style.id}`, "DELETE"), ctx({ id: style.id }));
+    expect(del.status).toBe(409);
+    expect((await j(del)).code).toBe("style_in_use");
+    const unknown = await r.projects.POST(call("/api/projects", "POST", { mode: "script", language: "en", style: "made-up-style", format: "9:16", targetSeconds: 45, demo: true, scriptText: sample.script }));
+    expect(unknown.status).toBe(400);
+    expect((await j(unknown)).error).toMatch(/Unknown style/);
+    await r.one.DELETE(call(`/api/projects/${pid}`, "DELETE"), ctx({ id: pid }));
+    expect((await one.DELETE(call(`/api/styles/${style.id}`, "DELETE"), ctx({ id: style.id }))).status).toBe(200);
+    const notJson = await imp.POST(call("/api/styles/import", "POST", { text: "a dreamy watercolour look" }));
+    expect((await j(notJson)).error).toMatch(/not JSON/);
+  });
+
+  it("the caption look is saved per project and never touches other options", async () => {
+    const { r, id } = await created(true, { ...CONFIRMED, hookTitle: true });
+    const look = { font: "montserrat", textCase: "upper", background: "none", effect: "outline", outlineColor: "#101010", size: "l", color: "#FFFFFF" };
+    const b = await j(await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: { captionLook: look } }), ctx({ id })));
+    expect(b.project.options.captionLook).toEqual(look);
+    expect(b.project.options).toMatchObject({ hookTitle: true, voiceConfirmed: true, voiceId: "demo:Samantha" });
+    const bad = await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: { captionLook: { font: "comic-sans" } } }), ctx({ id }));
+    expect(bad.status).toBe(400);
+    const reset = await j(await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: { captionLook: {} } }), ctx({ id })));
+    expect(reset.project.options.captionLook).toEqual({});
+  });
+
   it("serves media only for assets that belong to the project, and never documents", async () => {
     const a = await created();
     const b = await created();

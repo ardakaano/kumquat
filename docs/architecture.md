@@ -24,7 +24,9 @@ Two local processes share one SQLite database and one data folder. Nothing else 
 | Area | Path | Responsibility |
 |---|---|---|
 | Pure logic | `src/shared/` | `script` (normalise, tags, segmentation, verbatim proof), `captions` (phrases, SRT), `timing` (scene/narration reconciliation), `costs`, `state` (state machine + derived step status), `render` (props, hashes), `styles`, `demo-art`, `batch`, `csv`. No I/O, so UI, worker and Remotion share it. |
-| Persistence | `src/lib/db/` | `index.ts` (schema, migrations, `node:sqlite`), `repo.ts` (all queries). |
+| Persistence | `src/lib/db/` | `index.ts` (schema, migrations, `node:sqlite`), `repo.ts` (all queries). Migration 2 adds `custom_styles`. |
+| Styles | `src/shared/styles.ts`, `src/shared/style-input.ts`, `src/lib/styles.ts` | Built-in presets live in code; user styles live in SQLite. `getPreset(id)` resolves both: on the server through a database loader (web and worker), in the browser and the Remotion renderer through styles registered from the bundle / render props. `style-input` turns JSON, plain words or a copied style into a full preset with readable errors. |
+| Captions | `src/shared/fonts.ts`, `src/shared/caption-css.ts` | Seven bundled OFL fonts (Turkish-complete), the project's caption look resolved over the style (`resolveCaptionStyle`), locale-aware casing, and the CSS shared by the renderer and the in-app previews. |
 | Providers | `src/lib/providers/` | Interfaces in `types.ts`; adapters `anthropic`, `falai`, `elevenlabs`; DEMO providers in `demo/`; `registry.ts` is the only place a provider is chosen. |
 | Pipeline | `src/lib/pipeline/` | `storyboard`, `audio`, `visuals`, `render` (Remotion), `validate` (ffprobe), `export` (SRT, manifest, zip), `produce` (step orchestration), `context` (cancel + budget). |
 | Imports | `src/lib/importers/` | `document` (md/txt/pdf/docx), `url` (SSRF-guarded, robots-aware). |

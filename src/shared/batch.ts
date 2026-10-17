@@ -34,11 +34,18 @@ const falsy = (v: string) => ["0", "false", "no", "n", "hayir", "hayır", "off"]
 
 const LANGUAGE_ALIASES: Record<string, Language> = { tr: "tr", turkish: "tr", turkce: "tr", türkçe: "tr", en: "en", english: "en", ingilizce: "en" };
 
-function styleFrom(v: string): StyleId | null {
+export interface StyleChoice {
+  id: StyleId;
+  name: string;
+}
+
+const BUILTIN_CHOICES: StyleChoice[] = STYLE_IDS.map((id) => ({ id, name: STYLE_PRESETS[id].name }));
+
+function styleFrom(v: string, styles: StyleChoice[]): StyleId | null {
   const n = norm(v);
-  const byId = STYLE_IDS.find((s) => s === n.replace(/_/g, "-") || s.replace(/-/g, "_") === n);
-  if (byId) return byId;
-  return STYLE_IDS.find((s) => norm(STYLE_PRESETS[s].name) === n) ?? null;
+  const byId = styles.find((s) => s.id === n.replace(/_/g, "-") || s.id.replace(/-/g, "_") === n);
+  if (byId) return byId.id;
+  return styles.find((s) => norm(s.name) === n)?.id ?? null;
 }
 
 export const REQUIRED_COLUMNS = ["title", "mode", "source_or_text", "language", "style", "duration_seconds"] as const;
@@ -51,7 +58,8 @@ export interface BatchDefaults {
   durationSeconds: number;
 }
 
-export function parseBatchCsv(text: string, defaults: BatchDefaults): { rows: BatchRow[]; issues: BatchRowIssue[]; columns: string[] } {
+/** `styles` lists every style a row may name (built-in and user-added), by id or by name. */
+export function parseBatchCsv(text: string, defaults: BatchDefaults, styles: StyleChoice[] = BUILTIN_CHOICES): { rows: BatchRow[]; issues: BatchRowIssue[]; columns: string[] } {
   const table = parseCsv(text);
   const issues: BatchRowIssue[] = [];
   if (table.length < 2) return { rows: [], issues: [{ line: 1, message: "The CSV needs a header row and at least one data row." }], columns: [] };
@@ -80,8 +88,8 @@ export function parseBatchCsv(text: string, defaults: BatchDefaults): { rows: Ba
     const language = LANGUAGE_ALIASES[langRaw];
     if (!language || !LANGUAGES.includes(language)) return fail(`Unknown language “${langRaw}”. Use tr or en.`);
     const styleRaw = col(cells, "style");
-    const style = styleRaw ? styleFrom(styleRaw) : defaults.style;
-    if (!style) return fail(`Unknown style “${styleRaw}”. Use one of: ${STYLE_IDS.join(", ")}.`);
+    const style = styleRaw ? styleFrom(styleRaw, styles) : defaults.style;
+    if (!style) return fail(`Unknown style “${styleRaw}”. Use one of: ${styles.map((s) => s.id).join(", ")}.`);
     const durRaw = col(cells, "duration_seconds");
     const dur = durRaw ? Number(durRaw) : defaults.durationSeconds;
     if (!Number.isFinite(dur) || dur < 10 || dur > 300) return fail(`duration_seconds must be between 10 and 300 (got “${durRaw}”).`);

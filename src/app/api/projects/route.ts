@@ -8,7 +8,7 @@ import {
   LANGUAGES,
   ProjectOptionsPatchSchema,
   ProjectSourceSchema,
-  STYLE_IDS,
+  StyleIdSchema,
 } from "@/shared/types";
 
 export const GET = handle(async (req) => {
@@ -20,7 +20,7 @@ const CreateSchema = z.object({
   mode: z.enum(INPUT_MODES),
   title: z.string().max(120).optional(),
   language: z.enum(LANGUAGES),
-  style: z.enum(STYLE_IDS),
+  style: StyleIdSchema,
   format: z.enum(FORMATS),
   targetSeconds: z.number().min(10).max(300),
   demo: z.boolean(),

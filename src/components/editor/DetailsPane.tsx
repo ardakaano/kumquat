@@ -12,11 +12,13 @@ import { Bar } from "@/components/common/Bar";
 import type { Bundle, BundleScene } from "@/components/common/types";
 import { ErrorNote, Field, NativeSelect, Note } from "@/components/common/ui";
 import { StylePicker } from "@/components/wizard/StylePicker";
+import { CaptionDesigner } from "@/components/common/CaptionDesigner";
+import { useStyles } from "@/components/common/styles";
 import { TONE_CLASS, sceneBadge } from "./sceneStatus";
-import { buildImagePrompt, STYLE_PRESETS } from "@/shared/styles";
+import { buildImagePrompt, getPreset } from "@/shared/styles";
 import { formatBytes, formatDuration, formatUsd, timeAgo } from "@/shared/format";
 import { countWords, normalizeScript } from "@/shared/script";
-import { CAPTION_STYLES, MOTIONS, STYLE_IDS, TRANSITIONS, type CaptionStyle, type Format, type StyleId } from "@/shared/types";
+import { CAPTION_STYLES, MOTIONS, TRANSITIONS, type CaptionLook, type CaptionStyle, type Format, type StyleId } from "@/shared/types";
 import { cn } from "@/lib/utils";
 
 export interface Ops {
@@ -45,6 +47,7 @@ function FilePick({ accept, onFile, children, disabled }: { accept: string; onFi
 
 function SceneTab({ bundle, scene, ops }: { bundle: Bundle; scene: BundleScene; ops: Ops }) {
   const { project } = bundle;
+  const { styles } = useStyles();
   const locked = project.keepScript;
   const [text, setText] = useState(scene.text);
   const [prompt, setPrompt] = useState(scene.visualPrompt);
@@ -84,7 +87,7 @@ function SceneTab({ bundle, scene, ops }: { bundle: Bundle; scene: BundleScene; 
       </div>
 
       <div className="flex gap-3">
-        <div className={cn("relative shrink-0 overflow-hidden rounded-xl border border-border", project.format === "9:16" ? "h-40 w-[90px]" : "h-[90px] w-40")} style={{ background: STYLE_PRESETS[style].palette.paper }}>
+        <div className={cn("relative shrink-0 overflow-hidden rounded-xl border border-border", project.format === "9:16" ? "h-40 w-[90px]" : "h-[90px] w-40")} style={{ background: getPreset(style).palette.paper }}>
           {src ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={src} alt={`Scene ${scene.idx + 1} illustration`} className="h-full w-full object-cover" />
@@ -151,8 +154,8 @@ function SceneTab({ bundle, scene, ops }: { bundle: Bundle; scene: BundleScene; 
       </div>
       <Field label="Style override" htmlFor="scene-style" hint="Changing this regenerates only this scene.">
         <NativeSelect id="scene-style" value={scene.styleOverride ?? ""} onChange={(e) => void ops.patchScene(scene.id, { styleOverride: e.target.value || null })}>
-          <option value="">Project style ({STYLE_PRESETS[project.style].name})</option>
-          {STYLE_IDS.map((s) => <option key={s} value={s}>{STYLE_PRESETS[s].name}</option>)}
+          <option value="">Project style ({getPreset(project.style).name})</option>
+          {styles.map((s) => <option key={s.id} value={s.id}>{s.name}{s.custom ? " (yours)" : ""}</option>)}
         </NativeSelect>
       </Field>
       <Field label="Notes" htmlFor="scene-notes">
@@ -207,6 +210,40 @@ function ScriptTab({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
         </Field>
       ) : null}
     </div>
+  );
+}
+
+/** Edits are saved after a short pause, so dragging a colour picker does not send a request per pixel. */
+function CaptionLookField({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
+  const { project } = bundle;
+  const saved = project.options.captionLook ?? {};
+  const savedKey = JSON.stringify(saved);
+  const [look, setLook] = useState<CaptionLook>(saved);
+  const pending = useRef(false);
+  useEffect(() => {
+    if (!pending.current) setLook(JSON.parse(savedKey) as CaptionLook);
+  }, [savedKey]);
+  useEffect(() => {
+    if (JSON.stringify(look) === savedKey) {
+      pending.current = false;
+      return;
+    }
+    pending.current = true;
+    const t = setTimeout(() => {
+      void ops.patchProject({ options: { captionLook: look } }).finally(() => {
+        pending.current = false;
+      });
+    }, 450);
+    return () => clearTimeout(t);
+  }, [look, savedKey, ops]);
+  return (
+    <details className="group rounded-2xl border border-border bg-background p-3.5" open>
+      <summary className="cursor-pointer text-[13px] font-medium">Caption look <span className="font-normal text-muted-foreground">· font, case, colours, background, size</span></summary>
+      <div className="mt-4">
+        <CaptionDesigner look={look} onChange={setLook} styleId={project.style} captionStyle={project.options.captionStyle} language={project.language} format={project.format} />
+      </div>
+      <p className="mt-3 text-[11.5px] text-muted-foreground">Captions are drawn at render time, so changing them never regenerates images. The finished video needs a re-render.</p>
+    </details>
   );
 }
 
@@ -277,6 +314,8 @@ function LookTab({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
           </NativeSelect>
         </Field>
       </div>
+      {project.options.captionStyle !== "off" ? <CaptionLookField bundle={bundle} ops={ops} /> : null}
+
       <div className="space-y-3 rounded-2xl border border-border bg-background p-3.5">
         <label className="flex items-center justify-between gap-3 text-[13px]">Title over the first scene <Switch checked={project.options.hookTitle} onCheckedChange={(v) => void ops.patchProject({ options: { hookTitle: v } })} aria-label="Title card" /></label>
         <label className="flex items-center justify-between gap-3 text-[13px]">Background music (ducked under voice) <Switch checked={project.options.music.enabled} onCheckedChange={(v) => void ops.patchProject({ options: { music: { enabled: v, assetId: project.options.music.assetId } } })} aria-label="Background music" /></label>

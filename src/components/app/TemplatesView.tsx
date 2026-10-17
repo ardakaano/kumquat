@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/ui";
 import { TEMPLATES } from "@/shared/templates";
-import { STYLE_PRESETS } from "@/shared/styles";
+import { getPreset } from "@/shared/styles";
 import { LANGUAGE_LABEL } from "@/shared/format";
 
 export function TemplatesView() {
@@ -14,7 +14,7 @@ export function TemplatesView() {
       <PageHeader eyebrow="Library" title="Templates" description="A handful of starting points. A template only pre-fills the wizard (style, length, format, captions); nothing is generated until you approve it." />
       <ul className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {TEMPLATES.map((t) => {
-          const p = STYLE_PRESETS[t.style];
+          const p = getPreset(t.style);
           return (
             <li key={t.id} className="panel flex flex-col p-5">
               <div className="flex gap-1.5" aria-hidden>

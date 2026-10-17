@@ -1,9 +1,10 @@
 import { groupPhrases } from "./captions";
 import { fastHash, spokenText } from "./script";
-import { buildImagePrompt, getPreset, resolveCaptionStyle, type CaptionTreatment } from "./styles";
+import { buildImagePrompt, findPreset, getPreset, isBuiltinStyle, resolveCaptionStyle, styleFingerprint, type CaptionTreatment, type StylePreset } from "./styles";
 import type {
   AppSettings,
   Format,
+  Language,
   Motion,
   Project,
   Scene,
@@ -49,6 +50,21 @@ export interface RenderProps {
   demoBadge: boolean;
   /** Multiplier for the film-grain overlay. 0 turns it off. */
   grainScale?: number;
+  /** User-added styles this video uses, so the player and the renderer can resolve them. */
+  styles?: Record<string, StylePreset>;
+  /** For locale-aware caption casing (Turkish İ/ı). */
+  language?: Language;
+}
+
+/** The user-added presets a project uses (its style and any per-scene overrides). */
+export function customStylesFor(project: Pick<Project, "style">, scenes: Pick<Scene, "styleOverride">[]): Record<string, StylePreset> {
+  const out: Record<string, StylePreset> = {};
+  for (const id of new Set([project.style, ...scenes.map((s) => s.styleOverride).filter((x): x is string => Boolean(x))])) {
+    if (isBuiltinStyle(id)) continue;
+    const p = findPreset(id);
+    if (p) out[id] = p;
+  }
+  return out;
 }
 
 export interface MediaResolver {
@@ -90,7 +106,7 @@ export function buildRenderProps(args: {
   const durationInFrames = Math.max(1, cursor);
 
   const words = project.audio?.words ?? [];
-  const treatment = resolveCaptionStyle(project.options.captionStyle, project.style);
+  const treatment = resolveCaptionStyle(project.options.captionStyle, project.style, project.options.captionLook);
 
   return {
     width: dims.width,
@@ -123,6 +139,8 @@ export function buildRenderProps(args: {
     musicVolume: settings.output.musicDuckLevel,
     baseUrl: media.baseUrl,
     safeArea: args.safeArea ?? false,
+    styles: customStylesFor(project, scenes),
+    language: project.language,
     demoBadge: project.demo,
     grainScale: settings.output.grain ?? 0.2,
   };
@@ -167,7 +185,11 @@ export function imageHashFor(args: {
   });
   const seed = sceneSeed(project, scene);
   const refs = project.options.styleBible.referenceAssetIds.join(",");
-  return fastHash([project.demo ? "demo" : modelId, prompt, negative, seed, refs, project.format].join("|"));
+  const parts = [project.demo ? "demo" : modelId, prompt, negative, seed, refs, project.format];
+  // Placeholder art also depends on a custom style's palette. Built-in styles add nothing, so their hashes never move.
+  const fp = project.demo ? styleFingerprint(style, "image-demo") : "";
+  if (fp) parts.push(fp);
+  return fastHash(parts.join("|"));
 }
 
 export function audioHashFor(args: {
@@ -198,6 +220,11 @@ export function renderHashFor(project: Project, scenes: Scene[], settings: AppSe
       .map((s) => [s.id, s.durationMs, s.imageAssetId, s.imageHash, s.motion, s.transition, s.styleOverride ?? ""].join(":"))
       .join("|"),
   ];
+  // Added only when used, so videos made before these options existed keep their hash.
+  const look = project.options.captionLook ?? {};
+  if (Object.keys(look).length) parts.push(`look=${fastHash(JSON.stringify(Object.entries(look).sort()))}`);
+  const custom = [project.style, ...scenes.map((s) => s.styleOverride ?? "")].filter((id) => id && !isBuiltinStyle(id));
+  if (custom.length) parts.push([...new Set(custom)].map((id) => `${id}=${styleFingerprint(id, "render")}`).join(","));
   return fastHash(parts.join("#"));
 }
 

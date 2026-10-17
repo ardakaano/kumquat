@@ -10,6 +10,9 @@ export const STYLE_IDS = [
   "minimal-illustrated",
 ] as const;
 export const CAPTION_STYLES = ["auto", "phrase", "word", "classic", "off"] as const;
+export const CAPTION_FONTS = ["inter", "montserrat", "playfair", "lora", "bebas", "courier", "caveat"] as const;
+export const TEXT_CASES = ["as-written", "upper", "lower", "title"] as const;
+export const CAPTION_SIZES = ["s", "m", "l", "xl"] as const;
 export const TRANSITIONS = ["cut", "crossfade", "slide", "wipe", "dip"] as const;
 export const MOTIONS = [
   "zoom-in",
@@ -44,8 +47,17 @@ export const STEP_STATUSES = ["pending", "ready", "running", "stale", "failed"] 
 export type Language = (typeof LANGUAGES)[number];
 export type InputMode = (typeof INPUT_MODES)[number];
 export type Format = (typeof FORMATS)[number];
-export type StyleId = (typeof STYLE_IDS)[number];
+/** The four styles that ship with Frameflow. */
+export type BuiltinStyleId = (typeof STYLE_IDS)[number];
+/** A built-in style id or the id of a style the user added to the library. */
+export type StyleId = string;
+export const StyleIdSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{1,47}$/, "Style ids use lowercase letters, digits and dashes.");
 export type CaptionStyle = (typeof CAPTION_STYLES)[number];
+export type CaptionFont = (typeof CAPTION_FONTS)[number];
+export type TextCase = (typeof TEXT_CASES)[number];
+export type CaptionSize = (typeof CAPTION_SIZES)[number];
 export type Transition = (typeof TRANSITIONS)[number];
 export type Motion = (typeof MOTIONS)[number];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -62,7 +74,7 @@ export const WordTimingSchema = z.object({
 export type WordTiming = z.infer<typeof WordTimingSchema>;
 
 export const StyleBibleSchema = z.object({
-  presetId: z.enum(STYLE_IDS),
+  presetId: StyleIdSchema,
   palette: z.array(z.string()).max(8).optional(),
   characterNotes: z.string().max(1200).default(""),
   extraPrompt: z.string().max(800).default(""),
@@ -70,6 +82,28 @@ export const StyleBibleSchema = z.object({
   seedBase: z.number().int().default(1),
 });
 export type StyleBible = z.infer<typeof StyleBibleSchema>;
+
+const HexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "use a hex colour such as #1C1B20");
+
+/**
+ * The project's own caption look. Every field is optional: what is left out comes from the visual style.
+ * An empty object means "exactly as the style designs it".
+ */
+export const CaptionLookSchema = z.object({
+  font: z.enum(CAPTION_FONTS).optional(),
+  textCase: z.enum(TEXT_CASES).optional(),
+  weight: z.number().int().min(300).max(900).optional(),
+  color: HexColor.optional(),
+  highlight: HexColor.optional(),
+  background: z.enum(["box", "none"]).optional(),
+  plate: HexColor.optional(),
+  plateOpacity: z.number().min(0).max(1).optional(),
+  effect: z.enum(["none", "shadow", "outline"]).optional(),
+  outlineColor: HexColor.optional(),
+  size: z.enum(CAPTION_SIZES).optional(),
+  position: z.enum(["lower-third", "center-low"]).optional(),
+});
+export type CaptionLook = z.infer<typeof CaptionLookSchema>;
 
 export const ProjectOptionsSchema = z.object({
   voiceId: z.string().default(""),
@@ -89,6 +123,7 @@ export const ProjectOptionsSchema = z.object({
   voiceConfirmed: z.boolean().default(false),
   /** Illustration model for this project. Empty means the default from Settings. */
   imageModel: z.string().max(200).default(""),
+  captionLook: CaptionLookSchema.default({}),
 });
 export type ProjectOptions = z.infer<typeof ProjectOptionsSchema>;
 
@@ -110,6 +145,8 @@ export const ProjectOptionsPatchSchema = z.object({
   languageConfirmed: z.boolean().optional(),
   voiceConfirmed: z.boolean().optional(),
   imageModel: z.string().max(200).optional(),
+  /** Replaces the whole caption look; send {} to go back to the style's design. */
+  captionLook: CaptionLookSchema.optional(),
 });
 export type ProjectOptionsPatch = z.infer<typeof ProjectOptionsPatchSchema>;
 
@@ -387,7 +424,7 @@ export const AppSettingsSchema = z.object({
   }),
   defaults: z.object({
     language: z.enum(LANGUAGES).default("en"),
-    style: z.enum(STYLE_IDS).default("sketchy-halftone"),
+    style: StyleIdSchema.default("sketchy-halftone"),
     format: z.enum(FORMATS).default("9:16"),
     targetSeconds: z.number().default(45),
     captionStyle: z.enum(CAPTION_STYLES).default("auto"),

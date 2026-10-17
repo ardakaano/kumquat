@@ -1,9 +1,16 @@
-import type { CaptionStyle, Motion, StyleBible, StyleId, Transition } from "./types";
+import { fastHash } from "./script";
+import { STYLE_IDS, type BuiltinStyleId, type CaptionFont, type CaptionLook, type CaptionSize, type CaptionStyle, type Language, type Motion, type StyleBible, type StyleId, type TextCase, type Transition } from "./types";
 
 export interface CaptionTreatment {
   style: Exclude<CaptionStyle, "auto" | "off">;
-  font: "sans";
+  /** "sans" is Inter (the name older presets use). */
+  font: CaptionFont | "sans";
   uppercase: boolean;
+  /** Overrides `uppercase` when set. */
+  textCase?: TextCase;
+  /** How text stays readable without a background box. Defaults to a soft shadow when there is no box. */
+  effect?: "none" | "shadow" | "outline";
+  outlineColor?: string;
   weight: number;
   color: string;
   highlight: string;
@@ -25,9 +32,18 @@ export interface StylePreset {
   transition: { kind: Transition; frames: number };
   motionDefaults: Motion[];
   motionIntensity: number;
+  /** Set on styles the user added. Built-in styles have neither field. */
+  custom?: boolean;
+  /** The built-in style whose placeholder-art generator and defaults a custom style starts from. */
+  basedOn?: BuiltinStyleId;
+  source?: StyleSource;
+  createdAt?: number;
+  updatedAt?: number;
 }
 
-export const STYLE_PRESETS: Record<StyleId, StylePreset> = {
+export type StyleSource = "text" | "ai" | "json" | "duplicate" | "image";
+
+export const STYLE_PRESETS: Record<BuiltinStyleId, StylePreset> = {
   "sketchy-halftone": {
     id: "sketchy-halftone",
     name: "Sketchy Halftone",
@@ -130,8 +146,59 @@ export const STYLE_PRESETS: Record<StyleId, StylePreset> = {
   },
 };
 
+/* ------------------------------ style registry ------------------------------ */
+// Built-in styles live in code. Styles the user adds live in the database; the server resolves them through a
+// loader, and the browser (editor, Remotion player and renderer) registers the ones it was sent.
+
+const registered = new Map<string, StylePreset>();
+let loader: ((id: string) => StylePreset | null) | null = null;
+
+export function isBuiltinStyle(id: string): id is BuiltinStyleId {
+  return (STYLE_IDS as readonly string[]).includes(id);
+}
+
+/** Server only: resolve custom styles straight from the database. */
+export function setStyleLoader(fn: ((id: string) => StylePreset | null) | null) {
+  loader = fn;
+}
+
+/** Browser and renderer: make custom styles that came from the server resolvable. */
+export function registerStyles(list: Iterable<StylePreset> | Record<string, StylePreset> | null | undefined) {
+  if (!list) return;
+  const items = Symbol.iterator in Object(list) ? (list as Iterable<StylePreset>) : Object.values(list as Record<string, StylePreset>);
+  for (const s of items) if (s && !isBuiltinStyle(s.id)) registered.set(s.id, s);
+}
+
+export function unregisterStyle(id: string) {
+  registered.delete(id);
+}
+
+/** The preset for an id, or null when no such style exists (deleted, or never registered here). */
+export function findPreset(id: StyleId): StylePreset | null {
+  if (isBuiltinStyle(id)) return STYLE_PRESETS[id];
+  return loader?.(id) ?? registered.get(id) ?? null;
+}
+
+/** Always returns a preset; an unknown id falls back to Sketchy Halftone. */
 export function getPreset(id: StyleId): StylePreset {
-  return STYLE_PRESETS[id] ?? STYLE_PRESETS["sketchy-halftone"];
+  return findPreset(id) ?? STYLE_PRESETS["sketchy-halftone"];
+}
+
+/** The built-in generator used for placeholder (DEMO) art. */
+export function artKindOf(preset: StylePreset): BuiltinStyleId {
+  return isBuiltinStyle(preset.id) ? preset.id : (preset.basedOn ?? "minimal-illustrated");
+}
+
+/**
+ * Changes to a custom style that affect pictures or the finished video. Empty for built-in styles, so adding this
+ * to hashes never invalidates work made with them.
+ */
+export function styleFingerprint(id: StyleId, part: "image-demo" | "render"): string {
+  if (isBuiltinStyle(id)) return "";
+  const p = findPreset(id);
+  if (!p) return `missing:${id}`;
+  const fields = part === "image-demo" ? [p.palette, p.basedOn] : [p.palette, p.caption, p.texture, p.transition, p.motionIntensity];
+  return fastHash(JSON.stringify(fields));
 }
 
 export function defaultStyleBible(presetId: StyleId): StyleBible {
@@ -141,10 +208,12 @@ export function defaultStyleBible(presetId: StyleId): StyleBible {
 export function buildImagePrompt(args: {
   visualPrompt: string;
   presetId: StyleId;
+  /** Use this preset instead of looking the id up (unsaved styles in the editor). */
+  preset?: StylePreset;
   bible?: Pick<StyleBible, "characterNotes" | "extraPrompt"> | null;
   format: "9:16" | "16:9";
 }): { prompt: string; negative: string } {
-  const preset = getPreset(args.presetId);
+  const preset = args.preset ?? getPreset(args.presetId);
   const framing =
     args.format === "9:16"
       ? "vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles"
@@ -159,12 +228,41 @@ export function buildImagePrompt(args: {
   return { prompt: parts.join(". "), negative: preset.negativePrompt };
 }
 
-export function resolveCaptionStyle(
-  requested: CaptionStyle,
-  presetId: StyleId,
-): CaptionTreatment | null {
+export const CAPTION_SIZE_RATIO: Record<CaptionSize, number> = { s: 0.042, m: 0.05, l: 0.058, xl: 0.068 };
+
+/** The caption design for a video: the style's treatment, then the project's own look on top. */
+export function resolveCaptionStyle(requested: CaptionStyle, presetId: StyleId, look: CaptionLook = {}, preset?: StylePreset): CaptionTreatment | null {
   if (requested === "off") return null;
-  const base = getPreset(presetId).caption;
-  if (requested === "auto") return base;
-  return { ...base, style: requested };
+  const p = preset ?? getPreset(presetId);
+  const t: CaptionTreatment = { ...p.caption, style: requested === "auto" ? p.caption.style : requested };
+  if (look.font) t.font = look.font;
+  if (look.textCase) {
+    t.textCase = look.textCase;
+    t.uppercase = look.textCase === "upper";
+  }
+  if (look.weight) t.weight = look.weight;
+  if (look.color) t.color = look.color;
+  if (look.highlight) t.highlight = look.highlight;
+  if (look.background === "none") t.plate = null;
+  else if (look.plate) t.plate = look.plate;
+  else if (look.background === "box" && !t.plate) t.plate = p.palette.ink;
+  if (look.plateOpacity !== undefined) t.plateOpacity = look.plateOpacity;
+  if (look.effect) t.effect = look.effect;
+  if (look.outlineColor) t.outlineColor = look.outlineColor;
+  if (look.size) t.sizeRatio = CAPTION_SIZE_RATIO[look.size];
+  if (look.position) t.position = look.position;
+  return t;
+}
+
+export function textCaseOf(t: Pick<CaptionTreatment, "textCase" | "uppercase" | "font">): TextCase {
+  return t.textCase ?? (t.uppercase ? "upper" : "as-written");
+}
+
+/** Locale-aware casing, so Turkish gets İ/ı right (“istanbul” → “İSTANBUL”, “IŞIK” → “ışık”). */
+export function applyCase(text: string, textCase: TextCase, language: Language): string {
+  const locale = language === "tr" ? "tr-TR" : "en-US";
+  if (textCase === "upper") return text.toLocaleUpperCase(locale);
+  if (textCase === "lower") return text.toLocaleLowerCase(locale);
+  if (textCase === "title") return text.replace(/(^|[\s“"(«‘'-])(\p{L})/gu, (_m, pre: string, ch: string) => pre + ch.toLocaleUpperCase(locale));
+  return text;
 }

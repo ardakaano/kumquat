@@ -8,7 +8,7 @@ const sqlite = process.getBuiltinModule("node:sqlite") as SqliteModule;
 export type DB = DatabaseSyncType;
 export type SqlValue = SQLInputValue;
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const MIGRATIONS: Record<number, string> = {
   1: `
@@ -161,6 +161,17 @@ CREATE TABLE batches (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+`,
+  2: `
+CREATE TABLE custom_styles (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  preset_json TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_projects_style ON projects(style);
 `,
 };
 

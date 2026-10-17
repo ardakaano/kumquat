@@ -13,7 +13,8 @@ import { api, mediaUrl, useApi } from "@/components/common/api";
 import { DemoBadge, EmptyState, ErrorNote, PageHeader, Segmented, Spinner, StatusChip } from "@/components/common/ui";
 import { formatDuration, formatUsd, LANGUAGE_LABEL, timeAgo } from "@/shared/format";
 import { isRunning } from "@/shared/state";
-import { STYLE_PRESETS } from "@/shared/styles";
+import { getPreset } from "@/shared/styles";
+import { useStyles } from "@/components/common/styles";
 import { sampleFor } from "@/shared/samples";
 import type { Format, InputMode, Language, ProjectStatus, StyleId } from "@/shared/types";
 
@@ -62,7 +63,7 @@ export async function createDemoProject(language: Language) {
 
 function Thumb({ card }: { card: Card }) {
   const src = mediaUrl(card.id, card.previewAssetId);
-  const preset = STYLE_PRESETS[card.style];
+  const preset = getPreset(card.style);
   return (
     <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-border" style={{ background: preset.palette.paper }}>
       {src ? (
@@ -81,6 +82,7 @@ function Thumb({ card }: { card: Card }) {
 
 export function ProjectsView() {
   const router = useRouter();
+  useStyles();
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
@@ -243,7 +245,7 @@ export function ProjectsView() {
                   <tr key={p.id} className="border-b border-border/70 last:border-0 hover:bg-panel/60">
                     <td className="px-4 py-3">
                       <Link href={`/projects/${p.id}`} className="flex items-center gap-3 font-medium hover:text-lilac">
-                        <span className="size-10 shrink-0 overflow-hidden rounded-md border border-border" style={{ background: STYLE_PRESETS[p.style].palette.paper }}>
+                        <span className="size-10 shrink-0 overflow-hidden rounded-md border border-border" style={{ background: getPreset(p.style).palette.paper }}>
                           {p.previewAssetId ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={mediaUrl(p.id, p.previewAssetId) ?? ""} alt="" className="h-full w-full object-cover object-top" loading="lazy" />

@@ -6,17 +6,23 @@ import { expect, request as pwRequest, test, type Page } from "@playwright/test"
 
 // Every project a test creates is removed afterwards so the app's real library stays clean.
 const created = new Set<string>();
+const createdStyles = new Set<string>();
 test.beforeEach(({ page }) => {
   page.on("response", async (r) => {
     if (r.request().method() === "POST" && /\/api\/projects$/.test(new URL(r.url()).pathname) && r.ok()) {
       const body = (await r.json().catch(() => null)) as { project?: { id: string } } | null;
       if (body?.project?.id) created.add(body.project.id);
     }
+    if (r.request().method() === "POST" && /\/api\/styles(\/import)?$/.test(new URL(r.url()).pathname) && r.ok()) {
+      const body = (await r.json().catch(() => null)) as { style?: { id: string }; styles?: { id: string }[] } | null;
+      for (const s of [body?.style, ...(body?.styles ?? [])]) if (s?.id) createdStyles.add(s.id);
+    }
   });
 });
 test.afterAll(async () => {
   const api = await pwRequest.newContext({ baseURL: process.env.BASE_URL ?? "http://127.0.0.1:3000" });
   for (const id of created) await api.delete(`/api/projects/${id}`);
+  for (const id of createdStyles) await api.delete(`/api/styles/${id}`);
   await api.dispose();
 });
 
@@ -205,6 +211,70 @@ test("generation is blocked at the last gate until language and voice are confir
   await dialog.getByRole("button", { name: "Confirm and continue" }).click();
   await expect(dialog.getByRole("button", { name: "Approve & generate" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Not yet" }).click();
+});
+
+test("style library: add a style from plain words (free), see it in the wizard, readable JSON errors, delete", async ({ page }) => {
+  const name = `E2E Ink ${Date.now().toString(36)}`;
+  await page.goto("/styles");
+  await page.getByRole("link", { name: "New style" }).first().click();
+  await expect(page.getByRole("heading", { name: "Add a style" })).toBeVisible();
+  await page.getByLabel("Name").first().fill(name);
+  await page.getByLabel("Describe the look").fill("Karakalem eskiz, mürekkep lekeleri, krem kağıt #F3EAD3 ve koyu kahve #2A1E14 ile sade bir anlatım");
+  await page.getByRole("button", { name: /Use my words/ }).click();
+  await expect(page.getByLabel("Placeholder art and defaults from")).toHaveValue("sketchy-halftone");
+  await expect(page.getByText(/looks Turkish/)).toBeVisible();
+  await page.getByRole("radio", { name: "Playfair Display" }).click();
+  await page.getByRole("button", { name: "Add to library" }).click();
+  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  await expect(page.getByText(/yours · from your words/).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await page.getByRole("textbox", { name: "Style JSON" }).fill('{ "name": "Broken", "palette": { "paper": "beige" } }');
+  await page.getByRole("dialog").getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText(/prompt: prompt is required/)).toBeVisible();
+  await expect(page.getByText(/palette\.paper: use a hex colour/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Script to Video/ }).click();
+  await page.getByRole("button", { name: "Insert English sample" }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  const picker = page.getByRole("radiogroup", { name: "Visual style" });
+  await expect(picker.getByRole("radio", { name: new RegExp(name) })).toBeVisible();
+  await picker.getByRole("radio", { name: new RegExp(name) }).click();
+  await expect(picker.getByRole("radio", { name: new RegExp(name) })).toHaveAttribute("aria-checked", "true");
+
+  // a style in use cannot be deleted: the wizard draft does not use it yet, so deleting works
+  await page.goto("/styles");
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name, level: 2 })).toHaveCount(0);
+});
+
+test("caption look: font, letter case and background chosen in the wizard are saved on the project", async ({ page, request }) => {
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Script to Video/ }).click();
+  await page.getByRole("button", { name: "Türkçe örnek betik" }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the look and sound" })).toBeVisible();
+  const demo = page.getByRole("switch", { name: "DEMO mode" });
+  if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
+  await confirmLanguageAndVoice(page, "Türkçe");
+
+  const look = page.getByRole("region", { name: "Caption look" });
+  await look.getByRole("radio", { name: "Montserrat" }).click();
+  await look.getByRole("radio", { name: "ALL CAPS" }).click();
+  await look.getByRole("radio", { name: "No box" }).click();
+  await look.getByRole("radio", { name: "Outline" }).click();
+  await look.getByRole("radio", { name: "XL" }).click();
+  // Turkish capitals in the preview: İ and I are kept apart
+  await expect(look.getByRole("img", { name: "Caption preview" })).toContainText("İSTANBUL'DA IŞIK");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the illustration model" })).toBeVisible();
+
+  const id = new URL(page.url()).searchParams.get("project")!;
+  const b = (await (await request.get(`/api/projects/${id}`)).json()) as { project: { options: { captionLook: Record<string, unknown> } } };
+  expect(b.project.options.captionLook).toMatchObject({ font: "montserrat", textCase: "upper", background: "none", effect: "outline", size: "xl" });
 });
 
 test("document → editable narration draft; nothing is generated before approval (acceptance C)", async ({ page }) => {
