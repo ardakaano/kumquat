@@ -1,0 +1,1541 @@
+{
+  "schema": "frameflow.manifest/1",
+  "generatedAt": "2026-10-17T18:44:44.553Z",
+  "project": {
+    "id": "20261017-the-machine-that-rewired-europe-2d26",
+    "title": "The Machine That Rewired Europe",
+    "mode": "script",
+    "language": "en",
+    "format": "9:16",
+    "style": "sketchy-halftone",
+    "demo": true,
+    "targetSeconds": 45,
+    "status": "validating"
+  },
+  "script": {
+    "keepOriginalScript": true,
+    "originalInput": "In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical. He built a machine that could copy words faster than any scribe alive.\n\n[pause] Before it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one. Within fifty years, millions of books were in circulation. Ideas began to travel faster than armies.\n\nScholars could compare notes across borders, and ordinary readers could judge arguments for themselves. Power that once depended on controlling the page began to slip away.\n\nThe printing press did not just make books cheaper. It changed who was allowed to think in public.\n\n[whispers] And every era since has had to answer the same question: what happens when words become free to move?",
+    "normalizedInput": "In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical. He built a machine that could copy words faster than any scribe alive.\n\n[pause] Before it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one. Within fifty years, millions of books were in circulation. Ideas began to travel faster than armies.\n\nScholars could compare notes across borders, and ordinary readers could judge arguments for themselves. Power that once depended on controlling the page began to slip away.\n\nThe printing press did not just make books cheaper. It changed who was allowed to think in public.\n\n[whispers] And every era since has had to answer the same question: what happens when words become free to move?",
+    "spokenText": "In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical. He built a machine that could copy words faster than any scribe alive.\n\nBefore it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one. Within fifty years, millions of books were in circulation. Ideas began to travel faster than armies.\n\nScholars could compare notes across borders, and ordinary readers could judge arguments for themselves. Power that once depended on controlling the page began to slip away.\n\nThe printing press did not just make books cheaper. It changed who was allowed to think in public.\n\nAnd every era since has had to answer the same question: what happens when words become free to move?",
+    "spokenWordCount": 125,
+    "identifiedNonSpokenControl": [
+      {
+        "kind": "expressive",
+        "raw": "[pause]",
+        "line": 3
+      },
+      {
+        "kind": "expressive",
+        "raw": "[whispers]",
+        "line": 9
+      }
+    ],
+    "modifiedFromOriginal": false,
+    "verbatimCheck": {
+      "scenesMatchNormalizedInput": true,
+      "inputWords": 125,
+      "sceneWords": 125,
+      "firstMismatch": null
+    },
+    "versions": []
+  },
+  "source": {
+    "draftOrigin": "pasted"
+  },
+  "audio": {
+    "provider": "demo-voice",
+    "model": "demo-system-voice",
+    "voiceId": "demo:Samantha",
+    "durationMs": 43997,
+    "userSupplied": false,
+    "timingSource": "scene-measured",
+    "approximateTiming": true,
+    "words": [
+      {
+        "text": "In",
+        "startMs": 0,
+        "endMs": 196,
+        "approx": true
+      },
+      {
+        "text": "the",
+        "startMs": 196,
+        "endMs": 452,
+        "approx": true
+      },
+      {
+        "text": "1450s,",
+        "startMs": 452,
+        "endMs": 831,
+        "approx": true
+      },
+      {
+        "text": "a",
+        "startMs": 929,
+        "endMs": 1064,
+        "approx": true
+      },
+      {
+        "text": "goldsmith",
+        "startMs": 1064,
+        "endMs": 1687,
+        "approx": true
+      },
+      {
+        "text": "in",
+        "startMs": 1687,
+        "endMs": 1883,
+        "approx": true
+      },
+      {
+        "text": "Mainz",
+        "startMs": 1883,
+        "endMs": 2262,
+        "approx": true
+      },
+      {
+        "text": "named",
+        "startMs": 2262,
+        "endMs": 2641,
+        "approx": true
+      },
+      {
+        "text": "Johannes",
+        "startMs": 2641,
+        "endMs": 3204,
+        "approx": true
+      },
+      {
+        "text": "Gutenberg",
+        "startMs": 3204,
+        "endMs": 3827,
+        "approx": true
+      },
+      {
+        "text": "did",
+        "startMs": 3827,
+        "endMs": 4084,
+        "approx": true
+      },
+      {
+        "text": "something",
+        "startMs": 4084,
+        "endMs": 4708,
+        "approx": true
+      },
+      {
+        "text": "quietly",
+        "startMs": 4708,
+        "endMs": 5209,
+        "approx": true
+      },
+      {
+        "text": "radical.",
+        "startMs": 5209,
+        "endMs": 5786,
+        "approx": true
+      },
+      {
+        "text": "He",
+        "startMs": 6166,
+        "endMs": 6313,
+        "approx": true
+      },
+      {
+        "text": "built",
+        "startMs": 6313,
+        "endMs": 6599,
+        "approx": true
+      },
+      {
+        "text": "a",
+        "startMs": 6599,
+        "endMs": 6700,
+        "approx": true
+      },
+      {
+        "text": "machine",
+        "startMs": 6700,
+        "endMs": 7078,
+        "approx": true
+      },
+      {
+        "text": "that",
+        "startMs": 7078,
+        "endMs": 7317,
+        "approx": true
+      },
+      {
+        "text": "could",
+        "startMs": 7317,
+        "endMs": 7603,
+        "approx": true
+      },
+      {
+        "text": "copy",
+        "startMs": 7603,
+        "endMs": 7842,
+        "approx": true
+      },
+      {
+        "text": "words",
+        "startMs": 7842,
+        "endMs": 8128,
+        "approx": true
+      },
+      {
+        "text": "faster",
+        "startMs": 8128,
+        "endMs": 8460,
+        "approx": true
+      },
+      {
+        "text": "than",
+        "startMs": 8460,
+        "endMs": 8699,
+        "approx": true
+      },
+      {
+        "text": "any",
+        "startMs": 8699,
+        "endMs": 8892,
+        "approx": true
+      },
+      {
+        "text": "scribe",
+        "startMs": 8892,
+        "endMs": 9224,
+        "approx": true
+      },
+      {
+        "text": "alive.",
+        "startMs": 9224,
+        "endMs": 9537,
+        "approx": true
+      },
+      {
+        "text": "Before",
+        "startMs": 9917,
+        "endMs": 10290,
+        "approx": true
+      },
+      {
+        "text": "it,",
+        "startMs": 10290,
+        "endMs": 10456,
+        "approx": true
+      },
+      {
+        "text": "a",
+        "startMs": 10539,
+        "endMs": 10653,
+        "approx": true
+      },
+      {
+        "text": "single",
+        "startMs": 10653,
+        "endMs": 11027,
+        "approx": true
+      },
+      {
+        "text": "book",
+        "startMs": 11027,
+        "endMs": 11297,
+        "approx": true
+      },
+      {
+        "text": "took",
+        "startMs": 11297,
+        "endMs": 11566,
+        "approx": true
+      },
+      {
+        "text": "months",
+        "startMs": 11566,
+        "endMs": 11940,
+        "approx": true
+      },
+      {
+        "text": "of",
+        "startMs": 11940,
+        "endMs": 12106,
+        "approx": true
+      },
+      {
+        "text": "patient",
+        "startMs": 12106,
+        "endMs": 12531,
+        "approx": true
+      },
+      {
+        "text": "handwork,",
+        "startMs": 12531,
+        "endMs": 13008,
+        "approx": true
+      },
+      {
+        "text": "and",
+        "startMs": 13091,
+        "endMs": 13309,
+        "approx": true
+      },
+      {
+        "text": "only",
+        "startMs": 13309,
+        "endMs": 13579,
+        "approx": true
+      },
+      {
+        "text": "monasteries",
+        "startMs": 13579,
+        "endMs": 14211,
+        "approx": true
+      },
+      {
+        "text": "and",
+        "startMs": 14211,
+        "endMs": 14429,
+        "approx": true
+      },
+      {
+        "text": "the",
+        "startMs": 14429,
+        "endMs": 14647,
+        "approx": true
+      },
+      {
+        "text": "wealthy",
+        "startMs": 14647,
+        "endMs": 15072,
+        "approx": true
+      },
+      {
+        "text": "could",
+        "startMs": 15072,
+        "endMs": 15394,
+        "approx": true
+      },
+      {
+        "text": "afford",
+        "startMs": 15394,
+        "endMs": 15767,
+        "approx": true
+      },
+      {
+        "text": "one.",
+        "startMs": 15767,
+        "endMs": 16031,
+        "approx": true
+      },
+      {
+        "text": "Within",
+        "startMs": 16411,
+        "endMs": 16787,
+        "approx": true
+      },
+      {
+        "text": "fifty",
+        "startMs": 16787,
+        "endMs": 17111,
+        "approx": true
+      },
+      {
+        "text": "years,",
+        "startMs": 17111,
+        "endMs": 17434,
+        "approx": true
+      },
+      {
+        "text": "millions",
+        "startMs": 17518,
+        "endMs": 17998,
+        "approx": true
+      },
+      {
+        "text": "of",
+        "startMs": 17998,
+        "endMs": 18165,
+        "approx": true
+      },
+      {
+        "text": "books",
+        "startMs": 18165,
+        "endMs": 18489,
+        "approx": true
+      },
+      {
+        "text": "were",
+        "startMs": 18489,
+        "endMs": 18761,
+        "approx": true
+      },
+      {
+        "text": "in",
+        "startMs": 18761,
+        "endMs": 18928,
+        "approx": true
+      },
+      {
+        "text": "circulation.",
+        "startMs": 18928,
+        "endMs": 19612,
+        "approx": true
+      },
+      {
+        "text": "Ideas",
+        "startMs": 19992,
+        "endMs": 20338,
+        "approx": true
+      },
+      {
+        "text": "began",
+        "startMs": 20338,
+        "endMs": 20685,
+        "approx": true
+      },
+      {
+        "text": "to",
+        "startMs": 20685,
+        "endMs": 20863,
+        "approx": true
+      },
+      {
+        "text": "travel",
+        "startMs": 20863,
+        "endMs": 21266,
+        "approx": true
+      },
+      {
+        "text": "faster",
+        "startMs": 21266,
+        "endMs": 21668,
+        "approx": true
+      },
+      {
+        "text": "than",
+        "startMs": 21668,
+        "endMs": 21958,
+        "approx": true
+      },
+      {
+        "text": "armies.",
+        "startMs": 21958,
+        "endMs": 22419,
+        "approx": true
+      },
+      {
+        "text": "Scholars",
+        "startMs": 22799,
+        "endMs": 23270,
+        "approx": true
+      },
+      {
+        "text": "could",
+        "startMs": 23270,
+        "endMs": 23588,
+        "approx": true
+      },
+      {
+        "text": "compare",
+        "startMs": 23588,
+        "endMs": 24008,
+        "approx": true
+      },
+      {
+        "text": "notes",
+        "startMs": 24008,
+        "endMs": 24325,
+        "approx": true
+      },
+      {
+        "text": "across",
+        "startMs": 24325,
+        "endMs": 24694,
+        "approx": true
+      },
+      {
+        "text": "borders,",
+        "startMs": 24694,
+        "endMs": 25114,
+        "approx": true
+      },
+      {
+        "text": "and",
+        "startMs": 25196,
+        "endMs": 25411,
+        "approx": true
+      },
+      {
+        "text": "ordinary",
+        "startMs": 25411,
+        "endMs": 25882,
+        "approx": true
+      },
+      {
+        "text": "readers",
+        "startMs": 25882,
+        "endMs": 26302,
+        "approx": true
+      },
+      {
+        "text": "could",
+        "startMs": 26302,
+        "endMs": 26620,
+        "approx": true
+      },
+      {
+        "text": "judge",
+        "startMs": 26620,
+        "endMs": 26937,
+        "approx": true
+      },
+      {
+        "text": "arguments",
+        "startMs": 26937,
+        "endMs": 27459,
+        "approx": true
+      },
+      {
+        "text": "for",
+        "startMs": 27459,
+        "endMs": 27675,
+        "approx": true
+      },
+      {
+        "text": "themselves.",
+        "startMs": 27675,
+        "endMs": 28292,
+        "approx": true
+      },
+      {
+        "text": "Power",
+        "startMs": 28672,
+        "endMs": 28994,
+        "approx": true
+      },
+      {
+        "text": "that",
+        "startMs": 28994,
+        "endMs": 29263,
+        "approx": true
+      },
+      {
+        "text": "once",
+        "startMs": 29263,
+        "endMs": 29533,
+        "approx": true
+      },
+      {
+        "text": "depended",
+        "startMs": 29533,
+        "endMs": 30010,
+        "approx": true
+      },
+      {
+        "text": "on",
+        "startMs": 30010,
+        "endMs": 30176,
+        "approx": true
+      },
+      {
+        "text": "controlling",
+        "startMs": 30176,
+        "endMs": 30809,
+        "approx": true
+      },
+      {
+        "text": "the",
+        "startMs": 30809,
+        "endMs": 31027,
+        "approx": true
+      },
+      {
+        "text": "page",
+        "startMs": 31027,
+        "endMs": 31297,
+        "approx": true
+      },
+      {
+        "text": "began",
+        "startMs": 31297,
+        "endMs": 31619,
+        "approx": true
+      },
+      {
+        "text": "to",
+        "startMs": 31619,
+        "endMs": 31785,
+        "approx": true
+      },
+      {
+        "text": "slip",
+        "startMs": 31785,
+        "endMs": 32054,
+        "approx": true
+      },
+      {
+        "text": "away.",
+        "startMs": 32054,
+        "endMs": 32370,
+        "approx": true
+      },
+      {
+        "text": "The",
+        "startMs": 32750,
+        "endMs": 32941,
+        "approx": true
+      },
+      {
+        "text": "printing",
+        "startMs": 32941,
+        "endMs": 33358,
+        "approx": true
+      },
+      {
+        "text": "press",
+        "startMs": 33358,
+        "endMs": 33639,
+        "approx": true
+      },
+      {
+        "text": "did",
+        "startMs": 33639,
+        "endMs": 33830,
+        "approx": true
+      },
+      {
+        "text": "not",
+        "startMs": 33830,
+        "endMs": 34020,
+        "approx": true
+      },
+      {
+        "text": "just",
+        "startMs": 34020,
+        "endMs": 34256,
+        "approx": true
+      },
+      {
+        "text": "make",
+        "startMs": 34256,
+        "endMs": 34492,
+        "approx": true
+      },
+      {
+        "text": "books",
+        "startMs": 34492,
+        "endMs": 34774,
+        "approx": true
+      },
+      {
+        "text": "cheaper.",
+        "startMs": 34774,
+        "endMs": 35171,
+        "approx": true
+      },
+      {
+        "text": "It",
+        "startMs": 35551,
+        "endMs": 35689,
+        "approx": true
+      },
+      {
+        "text": "changed",
+        "startMs": 35689,
+        "endMs": 36043,
+        "approx": true
+      },
+      {
+        "text": "who",
+        "startMs": 36043,
+        "endMs": 36225,
+        "approx": true
+      },
+      {
+        "text": "was",
+        "startMs": 36225,
+        "endMs": 36406,
+        "approx": true
+      },
+      {
+        "text": "allowed",
+        "startMs": 36406,
+        "endMs": 36760,
+        "approx": true
+      },
+      {
+        "text": "to",
+        "startMs": 36760,
+        "endMs": 36899,
+        "approx": true
+      },
+      {
+        "text": "think",
+        "startMs": 36899,
+        "endMs": 37167,
+        "approx": true
+      },
+      {
+        "text": "in",
+        "startMs": 37167,
+        "endMs": 37305,
+        "approx": true
+      },
+      {
+        "text": "public.",
+        "startMs": 37305,
+        "endMs": 37634,
+        "approx": true
+      },
+      {
+        "text": "And",
+        "startMs": 38014,
+        "endMs": 38217,
+        "approx": true
+      },
+      {
+        "text": "every",
+        "startMs": 38217,
+        "endMs": 38517,
+        "approx": true
+      },
+      {
+        "text": "era",
+        "startMs": 38517,
+        "endMs": 38720,
+        "approx": true
+      },
+      {
+        "text": "since",
+        "startMs": 38720,
+        "endMs": 39020,
+        "approx": true
+      },
+      {
+        "text": "has",
+        "startMs": 39020,
+        "endMs": 39224,
+        "approx": true
+      },
+      {
+        "text": "had",
+        "startMs": 39224,
+        "endMs": 39427,
+        "approx": true
+      },
+      {
+        "text": "to",
+        "startMs": 39427,
+        "endMs": 39582,
+        "approx": true
+      },
+      {
+        "text": "answer",
+        "startMs": 39582,
+        "endMs": 39930,
+        "approx": true
+      },
+      {
+        "text": "the",
+        "startMs": 39930,
+        "endMs": 40133,
+        "approx": true
+      },
+      {
+        "text": "same",
+        "startMs": 40133,
+        "endMs": 40385,
+        "approx": true
+      },
+      {
+        "text": "question:",
+        "startMs": 40385,
+        "endMs": 40830,
+        "approx": true
+      },
+      {
+        "text": "what",
+        "startMs": 40985,
+        "endMs": 41236,
+        "approx": true
+      },
+      {
+        "text": "happens",
+        "startMs": 41236,
+        "endMs": 41633,
+        "approx": true
+      },
+      {
+        "text": "when",
+        "startMs": 41633,
+        "endMs": 41885,
+        "approx": true
+      },
+      {
+        "text": "words",
+        "startMs": 41885,
+        "endMs": 42185,
+        "approx": true
+      },
+      {
+        "text": "become",
+        "startMs": 42185,
+        "endMs": 42533,
+        "approx": true
+      },
+      {
+        "text": "free",
+        "startMs": 42533,
+        "endMs": 42785,
+        "approx": true
+      },
+      {
+        "text": "to",
+        "startMs": 42785,
+        "endMs": 42940,
+        "approx": true
+      },
+      {
+        "text": "move?",
+        "startMs": 42940,
+        "endMs": 43226,
+        "approx": true
+      }
+    ]
+  },
+  "styleBible": {
+    "presetId": "sketchy-halftone",
+    "characterNotes": "",
+    "extraPrompt": "",
+    "referenceAssetIds": [],
+    "seedBase": 1
+  },
+  "stylePreset": "Sketchy Halftone",
+  "scenes": [
+    {
+      "index": 1,
+      "id": "scn_4f4972ee00",
+      "text": "In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical.",
+      "startMs": 0,
+      "durationMs": 6166,
+      "visualPrompt": "Editorial illustration expressing: \"In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "cut",
+      "motion": "zoom-in",
+      "styleOverride": null,
+      "imageAssetId": "ast_20b52f24b6",
+      "imageSource": "demo",
+      "imageHash": "09dcad07d01911"
+    },
+    {
+      "index": 2,
+      "id": "scn_48c2785f03",
+      "text": "He built a machine that could copy words faster than any scribe alive.",
+      "startMs": 6166,
+      "durationMs": 3751,
+      "visualPrompt": "Editorial illustration expressing: \"He built a machine that could copy words faster than any scribe alive.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "pan-left",
+      "styleOverride": null,
+      "imageAssetId": "ast_e344964714",
+      "imageSource": "demo",
+      "imageHash": "0925fc088e42c9"
+    },
+    {
+      "index": 3,
+      "id": "scn_2792ab42d2",
+      "text": "[pause] Before it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one.",
+      "startMs": 9917,
+      "durationMs": 6494,
+      "visualPrompt": "Editorial illustration expressing: \"Before it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "zoom-out",
+      "styleOverride": null,
+      "imageAssetId": "ast_4bdecf6e3e",
+      "imageSource": "demo",
+      "imageHash": "00f0e2db89b77f"
+    },
+    {
+      "index": 4,
+      "id": "scn_3044d1c07d",
+      "text": "Within fifty years, millions of books were in circulation.",
+      "startMs": 16411,
+      "durationMs": 3581,
+      "visualPrompt": "Editorial illustration expressing: \"Within fifty years, millions of books were in circulation.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "pan-right",
+      "styleOverride": null,
+      "imageAssetId": "ast_d2ca0621e0",
+      "imageSource": "demo",
+      "imageHash": "15b0cf0d05fd92"
+    },
+    {
+      "index": 5,
+      "id": "scn_2f4bf04b0e",
+      "text": "Ideas began to travel faster than armies.",
+      "startMs": 19992,
+      "durationMs": 2807,
+      "visualPrompt": "Editorial illustration expressing: \"Ideas began to travel faster than armies.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "zoom-in",
+      "styleOverride": null,
+      "imageAssetId": "ast_b6494bf0e6",
+      "imageSource": "demo",
+      "imageHash": "05a80a96d3d0ec"
+    },
+    {
+      "index": 6,
+      "id": "scn_129520c0fc",
+      "text": "Scholars could compare notes across borders, and ordinary readers could judge arguments for themselves.",
+      "startMs": 22799,
+      "durationMs": 5873,
+      "visualPrompt": "Editorial illustration expressing: \"Scholars could compare notes across borders, and ordinary readers could judge arguments for themselves.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "pan-left",
+      "styleOverride": null,
+      "imageAssetId": "ast_3c6e4a701f",
+      "imageSource": "demo",
+      "imageHash": "13f1b7fbd87eaf"
+    },
+    {
+      "index": 7,
+      "id": "scn_e3948a9606",
+      "text": "Power that once depended on controlling the page began to slip away.",
+      "startMs": 28672,
+      "durationMs": 4078,
+      "visualPrompt": "Editorial illustration expressing: \"Power that once depended on controlling the page began to slip away.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "zoom-out",
+      "styleOverride": null,
+      "imageAssetId": "ast_5cbadda9ce",
+      "imageSource": "demo",
+      "imageHash": "1abcff7cdb282b"
+    },
+    {
+      "index": 8,
+      "id": "scn_c03ac3b05f",
+      "text": "The printing press did not just make books cheaper.",
+      "startMs": 32750,
+      "durationMs": 2801,
+      "visualPrompt": "Editorial illustration expressing: \"The printing press did not just make books cheaper.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "pan-right",
+      "styleOverride": null,
+      "imageAssetId": "ast_1361272feb",
+      "imageSource": "demo",
+      "imageHash": "008ee28818d04c"
+    },
+    {
+      "index": 9,
+      "id": "scn_6bc9925c43",
+      "text": "It changed who was allowed to think in public.",
+      "startMs": 35551,
+      "durationMs": 2463,
+      "visualPrompt": "Editorial illustration expressing: \"It changed who was allowed to think in public.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "zoom-in",
+      "styleOverride": null,
+      "imageAssetId": "ast_1d6fb48245",
+      "imageSource": "demo",
+      "imageHash": "07b81fefce230e"
+    },
+    {
+      "index": 10,
+      "id": "scn_e059188c26",
+      "text": "[whispers] And every era since has had to answer the same question: what happens when words become free to move?",
+      "startMs": 38014,
+      "durationMs": 5983,
+      "visualPrompt": "Editorial illustration expressing: \"And every era since has had to answer the same question: what happens when words become free to move?\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "crossfade",
+      "motion": "pan-left",
+      "styleOverride": null,
+      "imageAssetId": "ast_2985af26f4",
+      "imageSource": "demo",
+      "imageHash": "161a29ec5a7a0a"
+    }
+  ],
+  "providerCalls": [
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.09,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 1 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 90
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.07,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 2 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 70
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.112,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 3 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 112
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.058,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 4 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 58
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.041,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 5 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 41
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.103,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 6 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 103
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.068,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 7 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 68
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.051,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 8 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 51
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.046,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 9 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 46
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.101,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 10 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Samantha",
+        "language": "en",
+        "characters": 101
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_4f4972ee00",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"In the 1450s, a goldsmith in Mainz named Johannes Gutenberg did something quietly radical.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 29838,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_48c2785f03",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"He built a machine that could copy words faster than any scribe alive.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 49764,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_2792ab42d2",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Before it, a single book took months of patient handwork, and only monasteries and the wealthy could afford one.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 5798,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_3044d1c07d",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Within fifty years, millions of books were in circulation.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 60957,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_2f4bf04b0e",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Ideas began to travel faster than armies.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 33885,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_c03ac3b05f",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"The printing press did not just make books cheaper.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 29845,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_129520c0fc",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Scholars could compare notes across borders, and ordinary readers could judge arguments for themselves.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 37397,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_e3948a9606",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Power that once depended on controlling the page began to slip away.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 43435,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_e059188c26",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"And every era since has had to answer the same question: what happens when words become free to move?\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 47186,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_6bc9925c43",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"It changed who was allowed to think in public.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. expressive hand-inked editorial illustration, stipple shading and coarse halftone dots, warm off-white paper, characterful silhouettes, loose confident linework, one restrained spot color, minimal gradients, generous negative space in the lower third. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "photorealistic, 3d render, glossy, neon, text, watermark, lettering, logos, busy background",
+        "model": "demo-procedural",
+        "seed": 21818,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "sketchy-halftone"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    }
+  ],
+  "costs": {
+    "estimate": {
+      "lines": [],
+      "totalUsd": 0,
+      "currency": "USD",
+      "note": "DEMO mode: narration is a local system voice and art is generated on this Mac. No paid API calls are made."
+    },
+    "actual": {
+      "lines": [],
+      "totalUsd": 0,
+      "currency": "USD",
+      "note": "Provider usage × unit prices from Settings. Some lines are estimates because the provider does not return billed cost."
+    }
+  },
+  "render": {
+    "hash": "0e873aa6590a52",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationMs": 43997,
+    "validation": {
+      "ok": true,
+      "checks": [
+        {
+          "name": "file exists",
+          "ok": true,
+          "detail": "27.5 MB"
+        },
+        {
+          "name": "video stream is H.264",
+          "ok": true,
+          "detail": "codec h264 (High)"
+        },
+        {
+          "name": "pixel format is yuv420p",
+          "ok": true,
+          "detail": "pix_fmt yuv420p"
+        },
+        {
+          "name": "resolution 1080×1920",
+          "ok": true,
+          "detail": "1080×1920"
+        },
+        {
+          "name": "frame rate 30 fps",
+          "ok": true,
+          "detail": "30.000 fps"
+        },
+        {
+          "name": "audio stream is AAC",
+          "ok": true,
+          "detail": "codec aac @ 48000 Hz"
+        },
+        {
+          "name": "duration matches narration",
+          "ok": true,
+          "detail": "44.01s vs 44.00s expected (±250ms)"
+        },
+        {
+          "name": "no missing frames",
+          "ok": true,
+          "detail": "1320 frames decoded, 1320 expected"
+        },
+        {
+          "name": "audio is not silent",
+          "ok": true,
+          "detail": "mean -18.5 dB"
+        },
+        {
+          "name": "audio does not clip",
+          "ok": true,
+          "detail": "peak -4.3 dB"
+        },
+        {
+          "name": "all scene images readable",
+          "ok": true,
+          "detail": "10 images decoded"
+        }
+      ],
+      "ranAt": 1792262684541
+    }
+  },
+  "renderHashNow": "0e873aa6590a52",
+  "assets": [
+    {
+      "id": "ast_df491057b1",
+      "kind": "audio",
+      "path": "audio/narration.raw.wav",
+      "mime": "audio/wav",
+      "bytes": 3880570
+    },
+    {
+      "id": "ast_db0524c5b5",
+      "kind": "audio-normalized",
+      "path": "audio/narration.norm.wav",
+      "mime": "audio/wav",
+      "bytes": 4223744
+    },
+    {
+      "id": "ast_20b52f24b6",
+      "kind": "image",
+      "path": "images/scn_4f4972ee00-09dcad07.png",
+      "mime": "image/png",
+      "bytes": 749408
+    },
+    {
+      "id": "ast_e344964714",
+      "kind": "image",
+      "path": "images/scn_48c2785f03-0925fc08.png",
+      "mime": "image/png",
+      "bytes": 644578
+    },
+    {
+      "id": "ast_4bdecf6e3e",
+      "kind": "image",
+      "path": "images/scn_2792ab42d2-00f0e2db.png",
+      "mime": "image/png",
+      "bytes": 749964
+    },
+    {
+      "id": "ast_d2ca0621e0",
+      "kind": "image",
+      "path": "images/scn_3044d1c07d-15b0cf0d.png",
+      "mime": "image/png",
+      "bytes": 751878
+    },
+    {
+      "id": "ast_b6494bf0e6",
+      "kind": "image",
+      "path": "images/scn_2f4bf04b0e-05a80a96.png",
+      "mime": "image/png",
+      "bytes": 871570
+    },
+    {
+      "id": "ast_1361272feb",
+      "kind": "image",
+      "path": "images/scn_c03ac3b05f-008ee288.png",
+      "mime": "image/png",
+      "bytes": 755791
+    },
+    {
+      "id": "ast_3c6e4a701f",
+      "kind": "image",
+      "path": "images/scn_129520c0fc-13f1b7fb.png",
+      "mime": "image/png",
+      "bytes": 644168
+    },
+    {
+      "id": "ast_5cbadda9ce",
+      "kind": "image",
+      "path": "images/scn_e3948a9606-1abcff7c.png",
+      "mime": "image/png",
+      "bytes": 739175
+    },
+    {
+      "id": "ast_2985af26f4",
+      "kind": "image",
+      "path": "images/scn_e059188c26-161a29ec.png",
+      "mime": "image/png",
+      "bytes": 648609
+    },
+    {
+      "id": "ast_1d6fb48245",
+      "kind": "image",
+      "path": "images/scn_6bc9925c43-07b81fef.png",
+      "mime": "image/png",
+      "bytes": 805655
+    },
+    {
+      "id": "ast_4b1d045106",
+      "kind": "video",
+      "path": "render/video-0e873aa6.mp4",
+      "mime": "video/mp4",
+      "bytes": 27533825
+    },
+    {
+      "id": "ast_b8328ab022",
+      "kind": "srt",
+      "path": "exports/the-machine-that-rewired-europe.srt",
+      "mime": "application/x-subrip",
+      "bytes": 1590
+    }
+  ]
+}

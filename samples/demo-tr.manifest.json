@@ -1,0 +1,980 @@
+{
+  "schema": "frameflow.manifest/1",
+  "generatedAt": "2026-10-17T18:46:52.069Z",
+  "project": {
+    "id": "20261017-istanbul-da-ilk-matbaa-7f2b",
+    "title": "İstanbul'da İlk Matbaa",
+    "mode": "script",
+    "language": "tr",
+    "format": "9:16",
+    "style": "vintage-engraving",
+    "demo": true,
+    "targetSeconds": 45,
+    "status": "validating"
+  },
+  "script": {
+    "keepOriginalScript": true,
+    "originalInput": "1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.\n\nElle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.\n\nİlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.\n\nMatbaa hemen her şeyi değiştirmedi. Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.\n\nBazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.",
+    "normalizedInput": "1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.\n\nElle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.\n\nİlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.\n\nMatbaa hemen her şeyi değiştirmedi. Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.\n\nBazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.",
+    "spokenText": "1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.\n\nElle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.\n\nİlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.\n\nMatbaa hemen her şeyi değiştirmedi. Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.\n\nBazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.",
+    "spokenWordCount": 74,
+    "identifiedNonSpokenControl": [],
+    "modifiedFromOriginal": false,
+    "verbatimCheck": {
+      "scenesMatchNormalizedInput": true,
+      "inputWords": 74,
+      "sceneWords": 74,
+      "firstMismatch": null
+    },
+    "versions": []
+  },
+  "source": {
+    "draftOrigin": "pasted"
+  },
+  "audio": {
+    "provider": "demo-voice",
+    "model": "demo-system-voice",
+    "voiceId": "demo:Yelda",
+    "durationMs": 40913,
+    "userSupplied": false,
+    "timingSource": "scene-measured",
+    "approximateTiming": true,
+    "words": [
+      {
+        "text": "1727",
+        "startMs": 0,
+        "endMs": 386,
+        "approx": true
+      },
+      {
+        "text": "yılında",
+        "startMs": 386,
+        "endMs": 996,
+        "approx": true
+      },
+      {
+        "text": "İstanbul'da,",
+        "startMs": 996,
+        "endMs": 1828,
+        "approx": true
+      },
+      {
+        "text": "İbrahim",
+        "startMs": 1947,
+        "endMs": 2556,
+        "approx": true
+      },
+      {
+        "text": "Müteferrika",
+        "startMs": 2556,
+        "endMs": 3462,
+        "approx": true
+      },
+      {
+        "text": "adında",
+        "startMs": 3462,
+        "endMs": 3997,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 3997,
+        "endMs": 4309,
+        "approx": true
+      },
+      {
+        "text": "adam",
+        "startMs": 4309,
+        "endMs": 4695,
+        "approx": true
+      },
+      {
+        "text": "padişahtan",
+        "startMs": 4695,
+        "endMs": 5528,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 5528,
+        "endMs": 5840,
+        "approx": true
+      },
+      {
+        "text": "izin",
+        "startMs": 5840,
+        "endMs": 6226,
+        "approx": true
+      },
+      {
+        "text": "aldı:",
+        "startMs": 6226,
+        "endMs": 6612,
+        "approx": true
+      },
+      {
+        "text": "Osmanlı",
+        "startMs": 6850,
+        "endMs": 7459,
+        "approx": true
+      },
+      {
+        "text": "Türkçesiyle",
+        "startMs": 7459,
+        "endMs": 8366,
+        "approx": true
+      },
+      {
+        "text": "kitap",
+        "startMs": 8366,
+        "endMs": 8826,
+        "approx": true
+      },
+      {
+        "text": "basacak",
+        "startMs": 8826,
+        "endMs": 9435,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 9435,
+        "endMs": 9747,
+        "approx": true
+      },
+      {
+        "text": "matbaa",
+        "startMs": 9747,
+        "endMs": 10282,
+        "approx": true
+      },
+      {
+        "text": "kurmak.",
+        "startMs": 10282,
+        "endMs": 10935,
+        "approx": true
+      },
+      {
+        "text": "Elle",
+        "startMs": 11315,
+        "endMs": 11646,
+        "approx": true
+      },
+      {
+        "text": "çoğaltılan",
+        "startMs": 11646,
+        "endMs": 12360,
+        "approx": true
+      },
+      {
+        "text": "kitapların",
+        "startMs": 12360,
+        "endMs": 13073,
+        "approx": true
+      },
+      {
+        "text": "yüzyıllardır",
+        "startMs": 13073,
+        "endMs": 13914,
+        "approx": true
+      },
+      {
+        "text": "hüküm",
+        "startMs": 13914,
+        "endMs": 14308,
+        "approx": true
+      },
+      {
+        "text": "sürdüğü",
+        "startMs": 14308,
+        "endMs": 14831,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 14831,
+        "endMs": 15098,
+        "approx": true
+      },
+      {
+        "text": "şehirde",
+        "startMs": 15098,
+        "endMs": 15620,
+        "approx": true
+      },
+      {
+        "text": "bu,",
+        "startMs": 15620,
+        "endMs": 15824,
+        "approx": true
+      },
+      {
+        "text": "sessiz",
+        "startMs": 15926,
+        "endMs": 16385,
+        "approx": true
+      },
+      {
+        "text": "ama",
+        "startMs": 16385,
+        "endMs": 16652,
+        "approx": true
+      },
+      {
+        "text": "cesur",
+        "startMs": 16652,
+        "endMs": 17047,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 17047,
+        "endMs": 17315,
+        "approx": true
+      },
+      {
+        "text": "adımdı.",
+        "startMs": 17315,
+        "endMs": 17857,
+        "approx": true
+      },
+      {
+        "text": "İlk",
+        "startMs": 18237,
+        "endMs": 18516,
+        "approx": true
+      },
+      {
+        "text": "basılan",
+        "startMs": 18516,
+        "endMs": 19060,
+        "approx": true
+      },
+      {
+        "text": "eserlerden",
+        "startMs": 19060,
+        "endMs": 19804,
+        "approx": true
+      },
+      {
+        "text": "biri",
+        "startMs": 19804,
+        "endMs": 20150,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 20150,
+        "endMs": 20428,
+        "approx": true
+      },
+      {
+        "text": "sözlüktü;",
+        "startMs": 20428,
+        "endMs": 21039,
+        "approx": true
+      },
+      {
+        "text": "kelimelerin",
+        "startMs": 21252,
+        "endMs": 22062,
+        "approx": true
+      },
+      {
+        "text": "kendisi",
+        "startMs": 22062,
+        "endMs": 22607,
+        "approx": true
+      },
+      {
+        "text": "artık",
+        "startMs": 22607,
+        "endMs": 23018,
+        "approx": true
+      },
+      {
+        "text": "çoğaltılabiliyordu.",
+        "startMs": 23018,
+        "endMs": 24386,
+        "approx": true
+      },
+      {
+        "text": "Matbaa",
+        "startMs": 24766,
+        "endMs": 25201,
+        "approx": true
+      },
+      {
+        "text": "hemen",
+        "startMs": 25201,
+        "endMs": 25575,
+        "approx": true
+      },
+      {
+        "text": "her",
+        "startMs": 25575,
+        "endMs": 25829,
+        "approx": true
+      },
+      {
+        "text": "şeyi",
+        "startMs": 25829,
+        "endMs": 26143,
+        "approx": true
+      },
+      {
+        "text": "değiştirmedi.",
+        "startMs": 26143,
+        "endMs": 27013,
+        "approx": true
+      },
+      {
+        "text": "Yine",
+        "startMs": 27393,
+        "endMs": 27717,
+        "approx": true
+      },
+      {
+        "text": "de",
+        "startMs": 27717,
+        "endMs": 27916,
+        "approx": true
+      },
+      {
+        "text": "fikirlerin,",
+        "startMs": 27916,
+        "endMs": 28612,
+        "approx": true
+      },
+      {
+        "text": "haritaların",
+        "startMs": 28712,
+        "endMs": 29471,
+        "approx": true
+      },
+      {
+        "text": "ve",
+        "startMs": 29471,
+        "endMs": 29670,
+        "approx": true
+      },
+      {
+        "text": "bilginin",
+        "startMs": 29670,
+        "endMs": 30242,
+        "approx": true
+      },
+      {
+        "text": "daha",
+        "startMs": 30242,
+        "endMs": 30566,
+        "approx": true
+      },
+      {
+        "text": "geniş",
+        "startMs": 30566,
+        "endMs": 30952,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 30952,
+        "endMs": 31213,
+        "approx": true
+      },
+      {
+        "text": "okuyucuya",
+        "startMs": 31213,
+        "endMs": 31847,
+        "approx": true
+      },
+      {
+        "text": "ulaşmasının",
+        "startMs": 31847,
+        "endMs": 32606,
+        "approx": true
+      },
+      {
+        "text": "yolunu",
+        "startMs": 32606,
+        "endMs": 33054,
+        "approx": true
+      },
+      {
+        "text": "açtı.",
+        "startMs": 33054,
+        "endMs": 33457,
+        "approx": true
+      },
+      {
+        "text": "Bazen",
+        "startMs": 33837,
+        "endMs": 34226,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 34226,
+        "endMs": 34490,
+        "approx": true
+      },
+      {
+        "text": "toplumun",
+        "startMs": 34490,
+        "endMs": 35067,
+        "approx": true
+      },
+      {
+        "text": "yönünü",
+        "startMs": 35067,
+        "endMs": 35519,
+        "approx": true
+      },
+      {
+        "text": "büyük",
+        "startMs": 35519,
+        "endMs": 35908,
+        "approx": true
+      },
+      {
+        "text": "ihtilaller",
+        "startMs": 35908,
+        "endMs": 36611,
+        "approx": true
+      },
+      {
+        "text": "değil,",
+        "startMs": 36611,
+        "endMs": 37000,
+        "approx": true
+      },
+      {
+        "text": "küçük",
+        "startMs": 37100,
+        "endMs": 37489,
+        "approx": true
+      },
+      {
+        "text": "bir",
+        "startMs": 37489,
+        "endMs": 37753,
+        "approx": true
+      },
+      {
+        "text": "atölyede",
+        "startMs": 37753,
+        "endMs": 38330,
+        "approx": true
+      },
+      {
+        "text": "dizilen",
+        "startMs": 38330,
+        "endMs": 38845,
+        "approx": true
+      },
+      {
+        "text": "harfler",
+        "startMs": 38845,
+        "endMs": 39359,
+        "approx": true
+      },
+      {
+        "text": "değiştirir.",
+        "startMs": 39359,
+        "endMs": 40143,
+        "approx": true
+      }
+    ]
+  },
+  "styleBible": {
+    "presetId": "vintage-engraving",
+    "characterNotes": "",
+    "extraPrompt": "",
+    "referenceAssetIds": [],
+    "seedBase": 1
+  },
+  "stylePreset": "Vintage Engraving",
+  "scenes": [
+    {
+      "index": 1,
+      "id": "scn_28d00e2e70",
+      "text": "1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.",
+      "startMs": 0,
+      "durationMs": 11315,
+      "visualPrompt": "Editorial illustration expressing: \"1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "cut",
+      "motion": "zoom-out",
+      "styleOverride": null,
+      "imageAssetId": "ast_8e63b300b1",
+      "imageSource": "demo",
+      "imageHash": "02ce2a0e1de704"
+    },
+    {
+      "index": 2,
+      "id": "scn_efd1a6bd4a",
+      "text": "Elle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.",
+      "startMs": 11315,
+      "durationMs": 6922,
+      "visualPrompt": "Editorial illustration expressing: \"Elle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "dip",
+      "motion": "pan-down",
+      "styleOverride": null,
+      "imageAssetId": "ast_078d146b7b",
+      "imageSource": "demo",
+      "imageHash": "1e0090b412f8bd"
+    },
+    {
+      "index": 3,
+      "id": "scn_807a06458e",
+      "text": "İlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.",
+      "startMs": 18237,
+      "durationMs": 6529,
+      "visualPrompt": "Editorial illustration expressing: \"İlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "dip",
+      "motion": "zoom-in",
+      "styleOverride": null,
+      "imageAssetId": "ast_e49c3b502c",
+      "imageSource": "demo",
+      "imageHash": "179379857ed178"
+    },
+    {
+      "index": 4,
+      "id": "scn_7b5052baab",
+      "text": "Matbaa hemen her şeyi değiştirmedi.",
+      "startMs": 24766,
+      "durationMs": 2627,
+      "visualPrompt": "Editorial illustration expressing: \"Matbaa hemen her şeyi değiştirmedi.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "dip",
+      "motion": "drift",
+      "styleOverride": null,
+      "imageAssetId": "ast_f5c2cc69a4",
+      "imageSource": "demo",
+      "imageHash": "1abab26bf12638"
+    },
+    {
+      "index": 5,
+      "id": "scn_ce1779d3a7",
+      "text": "Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.",
+      "startMs": 27393,
+      "durationMs": 6444,
+      "visualPrompt": "Editorial illustration expressing: \"Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "dip",
+      "motion": "zoom-out",
+      "styleOverride": null,
+      "imageAssetId": "ast_09ecf2e667",
+      "imageSource": "demo",
+      "imageHash": "12190d1ecfd6f4"
+    },
+    {
+      "index": 6,
+      "id": "scn_61fa3aa1be",
+      "text": "Bazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.",
+      "startMs": 33837,
+      "durationMs": 7076,
+      "visualPrompt": "Editorial illustration expressing: \"Bazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.",
+      "transition": "dip",
+      "motion": "pan-down",
+      "styleOverride": null,
+      "imageAssetId": "ast_d069650adc",
+      "imageSource": "demo",
+      "imageHash": "0d96245addae54"
+    }
+  ],
+  "providerCalls": [
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.14,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 1 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 140
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.098,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 2 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 98
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.087,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 3 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 87
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.035,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 4 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 35
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.093,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 5 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 93
+      }
+    },
+    {
+      "provider": "demo-voice",
+      "model": "demo-system-voice",
+      "sceneId": null,
+      "units": 0.096,
+      "unit": "1k chars",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "label": "Scene 6 narration",
+        "withAlignment": false,
+        "voiceId": "demo:Yelda",
+        "language": "tr",
+        "characters": 96
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_efd1a6bd4a",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Elle çoğaltılan kitapların yüzyıllardır hüküm sürdüğü bir şehirde bu, sessiz ama cesur bir adımdı.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 31732,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_7b5052baab",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Matbaa hemen her şeyi değiştirmedi.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 18210,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_28d00e2e70",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"1727 yılında İstanbul'da, İbrahim Müteferrika adında bir adam padişahtan bir izin aldı: Osmanlı Türkçesiyle kitap basacak bir matbaa kurmak.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 64499,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_807a06458e",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"İlk basılan eserlerden biri bir sözlüktü; kelimelerin kendisi artık çoğaltılabiliyordu.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 59747,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_61fa3aa1be",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Bazen bir toplumun yönünü büyük ihtilaller değil, küçük bir atölyede dizilen harfler değiştirir.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 45793,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    },
+    {
+      "provider": "demo-image",
+      "model": "demo-procedural",
+      "sceneId": "scn_ce1779d3a7",
+      "units": 1,
+      "unit": "images",
+      "costUsd": 0,
+      "costBasis": "estimated",
+      "params": {
+        "prompt": "Editorial illustration expressing: \"Yine de fikirlerin, haritaların ve bilginin daha geniş bir okuyucuya ulaşmasının yolunu açtı.\". One clear central subject, symbolic rather than literal, calm empty space at the bottom.. antique steel engraving illustration, fine crosshatching and etched contours, sepia ink on aged parchment, elegant historic magazine plate, dramatic yet restrained composition, high detail line work, quiet empty sky or ground at the bottom. vertical 9:16 composition, key subject in the upper two thirds, leave the lower third calm for subtitles",
+        "negative": "color photo, modern, glossy, neon, 3d render, text, watermark, lettering, cartoon",
+        "model": "demo-procedural",
+        "seed": 64138,
+        "width": 1296,
+        "height": 2304,
+        "params": {
+          "generator": "procedural-svg",
+          "style": "vintage-engraving"
+        },
+        "provider": "demo-image",
+        "costUsd": 0,
+        "costBasis": "estimated"
+      }
+    }
+  ],
+  "costs": {
+    "estimate": {
+      "lines": [],
+      "totalUsd": 0,
+      "currency": "USD",
+      "note": "DEMO mode: narration is a local system voice and art is generated on this Mac. No paid API calls are made."
+    },
+    "actual": {
+      "lines": [],
+      "totalUsd": 0,
+      "currency": "USD",
+      "note": "Provider usage × unit prices from Settings. Some lines are estimates because the provider does not return billed cost."
+    }
+  },
+  "render": {
+    "hash": "0e76057b819f53",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationMs": 40913,
+    "validation": {
+      "ok": true,
+      "checks": [
+        {
+          "name": "file exists",
+          "ok": true,
+          "detail": "35.9 MB"
+        },
+        {
+          "name": "video stream is H.264",
+          "ok": true,
+          "detail": "codec h264 (High)"
+        },
+        {
+          "name": "pixel format is yuv420p",
+          "ok": true,
+          "detail": "pix_fmt yuv420p"
+        },
+        {
+          "name": "resolution 1080×1920",
+          "ok": true,
+          "detail": "1080×1920"
+        },
+        {
+          "name": "frame rate 30 fps",
+          "ok": true,
+          "detail": "30.000 fps"
+        },
+        {
+          "name": "audio stream is AAC",
+          "ok": true,
+          "detail": "codec aac @ 48000 Hz"
+        },
+        {
+          "name": "duration matches narration",
+          "ok": true,
+          "detail": "40.92s vs 40.91s expected (±250ms)"
+        },
+        {
+          "name": "no missing frames",
+          "ok": true,
+          "detail": "1227 frames decoded, 1227 expected"
+        },
+        {
+          "name": "audio is not silent",
+          "ok": true,
+          "detail": "mean -18.4 dB"
+        },
+        {
+          "name": "audio does not clip",
+          "ok": true,
+          "detail": "peak -4.6 dB"
+        },
+        {
+          "name": "all scene images readable",
+          "ok": true,
+          "detail": "6 images decoded"
+        }
+      ],
+      "ranAt": 1792262812060
+    }
+  },
+  "renderHashNow": "0e76057b819f53",
+  "assets": [
+    {
+      "id": "ast_b98e2071ff",
+      "kind": "audio",
+      "path": "audio/narration.raw.wav",
+      "mime": "audio/wav",
+      "bytes": 3608626
+    },
+    {
+      "id": "ast_5df9b874e7",
+      "kind": "audio-normalized",
+      "path": "audio/narration.norm.wav",
+      "mime": "audio/wav",
+      "bytes": 3927750
+    },
+    {
+      "id": "ast_078d146b7b",
+      "kind": "image",
+      "path": "images/scn_efd1a6bd4a-1e0090b4.png",
+      "mime": "image/png",
+      "bytes": 1155046
+    },
+    {
+      "id": "ast_f5c2cc69a4",
+      "kind": "image",
+      "path": "images/scn_7b5052baab-1abab26b.png",
+      "mime": "image/png",
+      "bytes": 1144698
+    },
+    {
+      "id": "ast_8e63b300b1",
+      "kind": "image",
+      "path": "images/scn_28d00e2e70-02ce2a0e.png",
+      "mime": "image/png",
+      "bytes": 1179634
+    },
+    {
+      "id": "ast_e49c3b502c",
+      "kind": "image",
+      "path": "images/scn_807a06458e-17937985.png",
+      "mime": "image/png",
+      "bytes": 1431021
+    },
+    {
+      "id": "ast_d069650adc",
+      "kind": "image",
+      "path": "images/scn_61fa3aa1be-0d96245a.png",
+      "mime": "image/png",
+      "bytes": 1152584
+    },
+    {
+      "id": "ast_09ecf2e667",
+      "kind": "image",
+      "path": "images/scn_ce1779d3a7-12190d1e.png",
+      "mime": "image/png",
+      "bytes": 1364999
+    },
+    {
+      "id": "ast_2eef5bdabe",
+      "kind": "video",
+      "path": "render/video-0e76057b.mp4",
+      "mime": "video/mp4",
+      "bytes": 35924653
+    },
+    {
+      "id": "ast_6d14770b47",
+      "kind": "srt",
+      "path": "exports/istanbul-da-ilk-matbaa.srt",
+      "mime": "application/x-subrip",
+      "bytes": 1079
+    }
+  ]
+}

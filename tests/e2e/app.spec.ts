@@ -1,0 +1,293 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { expect, request as pwRequest, test, type Page } from "@playwright/test";
+
+// Every project a test creates is removed afterwards so the app's real library stays clean.
+const created = new Set<string>();
+test.beforeEach(({ page }) => {
+  page.on("response", async (r) => {
+    if (r.request().method() === "POST" && /\/api\/projects$/.test(new URL(r.url()).pathname) && r.ok()) {
+      const body = (await r.json().catch(() => null)) as { project?: { id: string } } | null;
+      if (body?.project?.id) created.add(body.project.id);
+    }
+  });
+});
+test.afterAll(async () => {
+  const api = await pwRequest.newContext({ baseURL: process.env.BASE_URL ?? "http://127.0.0.1:3000" });
+  for (const id of created) await api.delete(`/api/projects/${id}`);
+  await api.dispose();
+});
+
+const noHorizontalScroll = async (page: Page) =>
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+async function confirmLanguageAndVoice(page: Page, language: "English" | "Türkçe", opts: { voice?: boolean } = {}) {
+  await page.getByRole("radio", { name: new RegExp(`^${language}`) }).click();
+  await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+  if (opts.voice !== false) {
+    await page.getByRole("radiogroup", { name: "Narration voice" }).getByRole("radio").first().click();
+    await page.getByRole("button", { name: /Use this voice/ }).click();
+    await expect(page.getByText(/Voice confirmed/)).toBeVisible();
+  }
+}
+
+async function createStoryboardViaWizard(page: Page) {
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Script to Video/ }).click();
+  await page.getByRole("button", { name: "Insert English sample" }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the look and sound" })).toBeVisible();
+  const demo = page.getByRole("switch", { name: "DEMO mode" });
+  if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
+  await confirmLanguageAndVoice(page, "English");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Review the narration" })).toBeVisible();
+  await expect(page.getByText("Script locked: spoken text is verbatim")).toBeVisible();
+  await page.getByRole("button", { name: /Approve script & build storyboard/ }).click();
+  await expect(page.getByRole("heading", { name: "Your storyboard is ready" })).toBeVisible();
+  await page.getByRole("button", { name: /Open storyboard editor/ }).click();
+  await expect(page).toHaveURL(/\/projects\//);
+}
+
+test("navigation works and nothing 404s at 1280px", async ({ page }) => {
+  for (const [path, heading] of [["/projects", "Projects"], ["/new", "What are you starting from?"], ["/templates", "Templates"], ["/styles", "Style Library"], ["/settings", "Settings"]] as const) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(200);
+    await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+    await noHorizontalScroll(page);
+  }
+});
+
+test("wizard → storyboard → editor, script stays locked, keyboard works", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await createStoryboardViaWizard(page);
+
+  await expect(page.getByRole("region", { name: "Storyboard" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Details" })).toBeVisible();
+  const cards = page.getByRole("list", { name: "Scenes" }).getByRole("button", { name: /^Scene \d+$/ });
+  expect(await cards.count()).toBeGreaterThanOrEqual(7);
+  await noHorizontalScroll(page);
+
+  await expect(page.getByRole("heading", { name: "Scene 1" })).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("heading", { name: "Scene 2" })).toBeVisible();
+
+  await expect(page.getByRole("textbox", { name: "Spoken text" })).toHaveAttribute("readonly", "");
+  await page.getByRole("tab", { name: "Script" }).click();
+  await expect(page.getByRole("textbox", { name: "Script" })).toHaveAttribute("readonly", "");
+  await expect(page.getByText(/Scenes match the script word for word/)).toBeVisible();
+
+  const play = page.getByRole("button", { name: /^Play/ }).first();
+  await expect(play).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: /^Pause/ }).first()).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: /^Play/ }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: /Review cost & generate/ }).click();
+  await expect(page.getByText("No paid API calls are made.")).toBeVisible();
+  await page.getByRole("button", { name: "Not yet" }).click();
+  expect(errors).toEqual([]);
+});
+
+const ARTICLE = Array.from({ length: 12 }, (_, i) => `Paragraph ${i + 1} explains how the printing press changed the way people shared ideas across Europe, and why that mattered for scholars, merchants and ordinary readers alike.`).join(" ");
+
+async function bundleOf(page: Page) {
+  const id = new URL(page.url()).searchParams.get("project");
+  expect(id).toBeTruthy();
+  return (await (await page.request.get(`/api/projects/${id}`)).json()) as { project: { audio: unknown; source: Record<string, unknown>; scriptText: string }; scenes: unknown[]; activeJob: unknown; job: unknown };
+}
+
+async function toSettings(page: Page, opts: { voice?: boolean } = {}) {
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the look and sound" })).toBeVisible();
+  const demo = page.getByRole("switch", { name: "DEMO mode" });
+  if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
+  await confirmLanguageAndVoice(page, "English", opts);
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Review the narration" })).toBeVisible();
+}
+
+test("language and voice are never assumed: Continue stays locked until both are confirmed", async ({ page }) => {
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Script to Video/ }).click();
+  await page.getByRole("button", { name: "Türkçe örnek betik" }).click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the look and sound" })).toBeVisible();
+  const demo = page.getByRole("switch", { name: "DEMO mode" });
+  if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
+
+  const next = page.getByRole("button", { name: /Continue/ });
+  await expect(next).toBeDisabled();
+  await expect(page.getByText(/To continue: confirm the language and choose and confirm a voice/)).toBeVisible();
+  // the sample script suggests Türkçe, but a suggestion is not a choice
+  await expect(page.getByRole("radio", { name: /^Türkçe/ })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByText("Suggested · click to confirm")).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Narration voice" })).toHaveCount(0);
+
+  // choosing English for a Turkish text warns, but the user is in control
+  await page.getByRole("radio", { name: /^English/ }).click();
+  await expect(page.getByText(/looks Turkish, but English is selected/)).toBeVisible();
+  await page.getByRole("radio", { name: /^Türkçe/ }).click();
+  await expect(page.getByText(/looks Turkish, but English is selected/)).toHaveCount(0);
+  await expect(next).toBeDisabled();
+
+  const group = page.getByRole("radiogroup", { name: "Narration voice" });
+  await group.getByRole("radio").first().click();
+  await expect(next).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Use this voice/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Use this voice/ }).click();
+  await expect(page.getByText(/Voice confirmed/)).toBeVisible();
+  await expect(next).toBeEnabled();
+
+  // changing the language withdraws the voice confirmation
+  await page.getByRole("radio", { name: /^English/ }).click();
+  await expect(page.getByText(/Voice confirmed/)).toHaveCount(0);
+  await expect(next).toBeDisabled();
+});
+
+test("generation is blocked at the last gate until language and voice are confirmed (demo shortcut path)", async ({ page, request }) => {
+  const res = await request.post("/api/projects", { data: { mode: "script", language: "en", style: "sketchy-halftone", format: "9:16", targetSeconds: 45, demo: true, scriptText: "In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe alive. Within fifty years millions of books were in circulation." } });
+  const { project } = (await res.json()) as { project: { id: string } };
+  created.add(project.id);
+  await request.post(`/api/projects/${project.id}/actions`, { data: { action: "approve_script" } });
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole("button", { name: /Review cost & generate/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/confirm the content language and the narration voice/i)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Approve & generate" })).toBeDisabled();
+  await dialog.getByRole("radio", { name: /^English/ }).click();
+  await dialog.getByRole("radiogroup", { name: "Narration voice" }).getByRole("radio").first().click();
+  await dialog.getByRole("button", { name: /^Use this voice/ }).click();
+  await dialog.getByRole("button", { name: "Confirm and continue" }).click();
+  await expect(dialog.getByRole("button", { name: "Approve & generate" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Not yet" }).click();
+});
+
+test("document → editable narration draft; nothing is generated before approval (acceptance C)", async ({ page }) => {
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Document to Video/ }).click();
+  await page.locator('input[type="file"]').setInputFiles({ name: "brief.txt", mimeType: "text/plain", buffer: Buffer.from(ARTICLE) });
+  await expect(page.getByText(/words extracted/)).toBeVisible();
+  await toSettings(page);
+
+  await expect(page.getByRole("heading", { name: "Draft the narration" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Narration script" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Draft narration" }).click();
+  const box = page.getByRole("textbox", { name: "Narration script" });
+  await expect(box).toBeVisible();
+  await expect(box).not.toHaveAttribute("readonly", "");
+  await box.fill(`${await box.inputValue()} I added this sentence myself.`);
+  await expect(page.getByText("Source · not spoken")).toBeVisible();
+  await expect(page.getByText("Extractive draft (no AI)")).toBeVisible();
+
+  const b = await bundleOf(page);
+  expect(b.project.audio).toBeNull();
+  expect(b.scenes).toHaveLength(0);
+  expect(b.job).toBeNull();
+});
+
+test("audio → your recording is used as-is, with a transcript you can correct (acceptance D, set-up)", async ({ page }) => {
+  const wav = path.join(os.tmpdir(), `ff-voice-${process.pid}.wav`);
+  execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=250:duration=8", "-ar", "44100", "-ac", "1", wav]);
+  await page.goto("/new");
+  await page.getByRole("button", { name: /Audio to Video/ }).click();
+  await expect(page.getByText(/does not.* call ElevenLabs for narration/)).toBeVisible();
+  await page.locator('input[type="file"]').first().setInputFiles(wav);
+  await expect(page.getByText(/video length will follow this audio/)).toBeVisible();
+  await page.getByRole("textbox", { name: "Transcript" }).fill("This is the transcript of the supplied recording. Captions are timed from it. It can be corrected.");
+  await toSettings(page, { voice: false });
+  await expect(page.getByRole("textbox", { name: "Narration script" })).toHaveValue(/supplied recording/);
+  await page.getByRole("button", { name: /Approve script & build storyboard/ }).click();
+  await expect(page.getByRole("heading", { name: "Your storyboard is ready" })).toBeVisible();
+  const b = await bundleOf(page);
+  expect(b.scenes.length).toBeGreaterThan(0);
+  expect(b.project.audio).toBeNull();
+  fs.rmSync(wav, { force: true });
+});
+
+test("a narrow screen says the full editor is for desktop", async ({ page }) => {
+  await createStoryboardViaWizard(page);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.getByText(/designed for a desktop-width screen/)).toBeVisible();
+});
+
+test("settings: keys are entered in masked fields and never shown back", async ({ page }) => {
+  await page.goto("/settings");
+  for (const name of ["ANTHROPIC_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]) {
+    const field = page.getByLabel(`${name} value`);
+    await expect(field).toBeVisible();
+    await expect(field).toHaveAttribute("type", "password");
+    await expect(field).toHaveValue("");
+  }
+  await expect(page.getByText(/Not set|Set/).first()).toBeVisible();
+  const api = await (await page.request.get("/api/settings")).text();
+  expect(api).not.toMatch(/sk-ant|sk_[a-z0-9]{8}/i);
+});
+
+test("batch CSV preview shows per-row cost and refuses unsupported modes", async ({ page }) => {
+  await page.goto("/new/batch");
+  await page.getByRole("textbox", { name: "CSV" }).fill(
+    'title,mode,source_or_text,language,style,duration_seconds\n"One",script,"In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe.",en,sketchy-halftone,30\nTwo,document,report.pdf,en,minimal-illustrated,45\n',
+  );
+  await expect(page.getByText(/Mode “document” needs a file upload/)).toBeVisible();
+  await expect(page.getByRole("cell", { name: "One", exact: true })).toBeVisible();
+  await expect(page.getByText(/estimated, not billed/)).toBeVisible();
+  // language and voice are confirmed per group; Start stays locked until they are
+  await expect(page.getByRole("region", { name: "Confirm languages and voices" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start batch/ })).toBeDisabled();
+  await expect(page.getByText(/Start is locked until every group has its language confirmed/)).toBeVisible();
+  await page.getByRole("switch", { name: "Confirm English content" }).click();
+  await page.getByRole("radiogroup", { name: "Narration voice" }).getByRole("radio").first().click();
+  await page.getByRole("button", { name: /^Use this voice/ }).click();
+  await expect(page.getByRole("button", { name: /Start batch/ })).toBeEnabled();
+});
+
+test.describe("full generation", () => {
+  test.skip(!process.env.E2E_GENERATE, "set E2E_GENERATE=1 to run the ~3 minute DEMO render");
+  test("DEMO generation renders, validates and exposes downloads", async ({ page }) => {
+    test.setTimeout(600_000);
+    await createStoryboardViaWizard(page);
+    await page.getByRole("button", { name: /Review cost & generate/ }).click();
+    await page.getByRole("button", { name: "Approve & generate" }).last().click();
+    await expect(page.getByRole("status")).toBeVisible();
+    await expect(page.getByText("Complete", { exact: true }).first()).toBeVisible({ timeout: 540_000 });
+    await expect(page.getByRole("button", { name: "Download MP4" })).toBeEnabled();
+    await page.getByRole("tab", { name: "Pipeline" }).click();
+    await expect(page.getByText("All checks passed")).toBeVisible();
+  });
+  test("audio mode: an uploaded MP3 renders without any synthetic narration", async ({ page }) => {
+    test.skip(process.platform !== "darwin", "uses the macOS say command to make a speech sample");
+    test.setTimeout(600_000);
+    const aiff = path.join(os.tmpdir(), `ff-say-${process.pid}.aiff`);
+    const mp3 = path.join(os.tmpdir(), `ff-say-${process.pid}.mp3`);
+    const words = "The press made books cheaper. Ideas travelled faster than armies. Readers began to judge arguments for themselves.";
+    execFileSync("/usr/bin/say", ["-v", "Samantha", "-o", aiff, words]);
+    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", aiff, "-codec:a", "libmp3lame", "-q:a", "4", mp3]);
+    await page.goto("/new");
+    await page.getByRole("button", { name: /Audio to Video/ }).click();
+    await page.locator('input[type="file"]').first().setInputFiles(mp3);
+    await expect(page.getByText(/video length will follow this audio/)).toBeVisible();
+    await page.getByRole("textbox", { name: "Transcript" }).fill(words);
+    await toSettings(page, { voice: false });
+    await page.getByRole("button", { name: /Approve script & build storyboard/ }).click();
+    await page.getByRole("button", { name: /Open storyboard editor/ }).click();
+    await page.getByRole("button", { name: /Review cost & generate/ }).click();
+    await page.getByRole("button", { name: "Approve & generate" }).last().click();
+    await expect(page.getByText("Complete", { exact: true }).first()).toBeVisible({ timeout: 540_000 });
+    const id = page.url().split("/projects/")[1];
+    const b = (await (await page.request.get(`/api/projects/${id}`)).json()) as { project: { audio: { provider: string; userSupplied: boolean; durationMs: number }; render: { validation: { ok: boolean } } } };
+    expect(b.project.audio.userSupplied).toBe(true);
+    expect(b.project.audio.provider).toBe("user-supplied");
+    expect(b.project.render.validation.ok).toBe(true);
+    fs.rmSync(aiff, { force: true });
+    fs.rmSync(mp3, { force: true });
+  });
+
+});

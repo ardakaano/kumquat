@@ -30,8 +30,14 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (the example file is committed, real keys never are)
 .env*
+!.env.example
+
+# local data: database, projects, generated media, caches
+/data
+/test-results
+/playwright-report
 
 # vercel
 .vercel
@@ -39,3 +45,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# demo videos stay local (they are 25-40 MB each); manifests, SRT and comparison images are committed
+samples/*.mp4
