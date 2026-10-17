@@ -155,7 +155,7 @@ export function RegenerateDialog({ bundle, sceneId, onClose, onConfirm }: { bund
           <DialogDescription>Only this scene’s illustration is replaced with a new variation. Every other scene keeps its image. The final video will need a re-render afterwards.</DialogDescription>
         </DialogHeader>
         <div className="rounded-xl border border-border bg-background p-3 text-[13px]">
-          {demo ? "DEMO mode: free, generated locally." : <>Estimated cost <b className="tabular-nums">{formatUsd(price)}</b> <span className="text-muted-foreground">(estimate from Settings). Spend is capped at {formatUsd(cap / 100)} for this run.</span></>}
+          {demo ? "DEMO mode: free, generated locally." : <>Estimated cost <b className="tabular-nums">{formatUsd(price)}</b> <span className="text-muted-foreground">(estimate for {bundle.settings.imageModel}). Spend is capped at {formatUsd(cap / 100)} for this run.</span></>}
         </div>
         {err ? <ErrorNote>{err}</ErrorNote> : null}
         <DialogFooter>

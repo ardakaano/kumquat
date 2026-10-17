@@ -171,6 +171,35 @@ describe("API", () => {
     expect(body.models.every((m: { perImageUsd: number }) => m.perImageUsd > 0)).toBe(true);
   });
 
+  it("patching one option never resets the others (voice, confirmations, music, title card, model)", async () => {
+    const { r, id } = await created(false, { ...CONFIRMED, voiceId: "voice123", voiceLabel: "Test voice", hookTitle: true, music: { enabled: true, assetId: null }, imageModel: "fal-ai/flux/dev", animatedScenes: 2, maxSpendCents: 150 });
+    for (const patch of [{ captionStyle: "word" }, { hookTitle: false }, { music: { enabled: false } }, { imageModel: "fal-ai/nano-banana-2" }]) {
+      const b = await j(await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: patch }), ctx({ id })));
+      expect(b.project.options).toMatchObject({ voiceId: "voice123", voiceLabel: "Test voice", languageConfirmed: true, voiceConfirmed: true, animatedScenes: 2, maxSpendCents: 150 });
+    }
+    const end = await j(await r.one.GET(call(`/api/projects/${id}`), ctx({ id })));
+    expect(end.project.options).toMatchObject({ captionStyle: "word", hookTitle: false, music: { enabled: false, assetId: null }, imageModel: "fal-ai/nano-banana-2" });
+  });
+
+  it("the illustration model is stored per project and drives its price and estimate", async () => {
+    const { r, id, bundle } = await created(false, { ...CONFIRMED, voiceId: "voice123", imageModel: "recraft/v4.1/flash/text-to-image" });
+    expect(bundle.project.options.imageModel).toBe("recraft/v4.1/flash/text-to-image");
+    expect(bundle.settings).toMatchObject({ imageModel: "recraft/v4.1/flash/text-to-image", imageUsd: 0.007 });
+    await r.actions.POST(call(`/api/projects/${id}/actions`, "POST", { action: "approve_script" }), ctx({ id }));
+    const cheap = await j(await r.actions.POST(call(`/api/projects/${id}/actions`, "POST", { action: "plan_generation" }), ctx({ id })));
+    const switched = await j(await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: { imageModel: "fal-ai/nano-banana-2" } }), ctx({ id })));
+    expect(switched.settings).toMatchObject({ imageModel: "fal-ai/nano-banana-2", imageUsd: 0.08 });
+    expect(switched.project.options.voiceId).toBe("voice123");
+    const dear = await j(await r.actions.POST(call(`/api/projects/${id}/actions`, "POST", { action: "plan_generation" }), ctx({ id })));
+    const line = (plan: unknown) => (plan as { estimate: { lines: { id: string; unitPriceUsd: number; label: string }[] } }).estimate.lines.find((l) => l.id === "images")!;
+    expect(line(cheap).unitPriceUsd).toBe(0.007);
+    expect(line(dear).unitPriceUsd).toBe(0.08);
+    expect(line(dear).label).toContain("nano-banana-2");
+    expect(dear.estimate.totalUsd).toBeGreaterThan(cheap.estimate.totalUsd);
+    const blank = await j(await r.one.PATCH(call(`/api/projects/${id}`, "PATCH", { options: { imageModel: "" } }), ctx({ id })));
+    expect(blank.settings.imageModel).toBe(blank.settings.defaultImageModel);
+  });
+
   it("serves media only for assets that belong to the project, and never documents", async () => {
     const a = await created();
     const b = await created();

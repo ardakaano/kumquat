@@ -89,6 +89,19 @@ describe("batch production", () => {
     expect(m.repo.listProjects({}).length).toBe(before);
   });
 
+  it("live rows need an explicit illustration model, and the estimate follows the chosen model", async () => {
+    const m = await mods();
+    const live = "title,mode,source_or_text,language,style,duration_seconds,demo\nA,topic,Some topic about ink,en,minimal-illustrated,60,false";
+    const cheap = m.batch.previewBatch(live, { imageModel: "recraft/v4.1/flash/text-to-image" });
+    const dear = m.batch.previewBatch(live, { imageModel: "fal-ai/nano-banana-2" });
+    expect(cheap.imageUsd).toBe(0.007);
+    expect(dear.imageUsd).toBe(0.08);
+    expect(dear.totals.estimateUsd).toBeGreaterThan(cheap.totals.estimateUsd);
+    const before = m.repo.listProjects({}).length;
+    await expect(m.batch.createBatch(live, { name: "x", demo: false, maxParallel: 1, maxSpendCents: 500, ...OK })).rejects.toMatchObject({ code: "image_model_required" });
+    expect(m.repo.listProjects({}).length).toBe(before);
+  });
+
   it("records the confirmed language and voice on every project", async () => {
     const m = await mods();
     m.db.getDb().exec("UPDATE jobs SET status = 'succeeded' WHERE status IN ('queued','running')");

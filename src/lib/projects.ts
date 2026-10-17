@@ -41,6 +41,7 @@ import { getScriptProvider } from "./providers/registry";
 import { buildStoryboard } from "./pipeline/storyboard";
 import { addActualCost, refreshEstimate } from "./costs";
 import { estimateCost, sceneNeedsImage, suggestedMaxSpendCents, toCents } from "@/shared/costs";
+import { imageCostPerImageUsd, imageModelFor } from "@/shared/image-models";
 import { deriveSteps, isRunning, nextActionFor } from "@/shared/state";
 import {
   countWords,
@@ -56,6 +57,7 @@ import { defaultStyleBible } from "@/shared/styles";
 import { adjustSceneDuration, reconcileScenes } from "@/shared/timing";
 import {
   ProjectOptionsSchema,
+  type ProjectOptionsPatch,
   type AppSettings,
   type Claim,
   type Format,
@@ -100,7 +102,7 @@ export interface CreateInput {
   keepScript?: boolean;
   scriptText?: string;
   source?: ProjectSource;
-  options?: Partial<ProjectOptions>;
+  options?: ProjectOptionsPatch;
   batchId?: string | null;
 }
 
@@ -158,7 +160,7 @@ export interface UpdateInput {
   demo?: boolean;
   keepScript?: boolean;
   scriptText?: string;
-  options?: Partial<ProjectOptions>;
+  options?: ProjectOptionsPatch;
   source?: Partial<ProjectSource>;
   scriptLabel?: string;
 }
@@ -597,10 +599,11 @@ export function regenerateScene(projectId: string, sceneId: string, maxSpendCent
   if (activeJobFor(projectId)) throw conflict("A job is already queued or running for this project.", "busy");
   if (scene.imageSource === "uploaded") throw bad("This scene uses an uploaded image. Remove or replace it instead of regenerating.");
   const settings = getSettings();
-  const cap = p.demo ? 0 : maxSpendCents ?? toCents(Math.max(settings.prices.imageUsd * 1.5, 0.1));
+  const imageUsd = imageCostPerImageUsd(imageModelFor(p, settings), settings.prices.imageUsd);
+  const cap = p.demo ? 0 : maxSpendCents ?? toCents(Math.max(imageUsd * 1.5, 0.1));
   if (!p.demo) {
     if (!keyPresent("FAL_KEY")) throw bad("Missing credentials: FAL_KEY.", "missing_key");
-    if (cap < toCents(settings.prices.imageUsd)) throw bad("Maximum spend is below the estimated cost of one image.", "max_spend_low");
+    if (cap < toCents(imageUsd)) throw bad("Maximum spend is below the estimated cost of one image.", "max_spend_low");
   }
   patchScene(sceneId, { seedBump: scene.seedBump + 1, imageStatus: "stale", error: null });
   return createJob({ projectId, type: "regenerate_scene", maxSpendCents: cap, payload: { sceneIds: [sceneId] } });
@@ -690,8 +693,9 @@ export function getBundle(projectId: string) {
       fps: settings.output.fps,
       musicDuckLevel: settings.output.musicDuckLevel,
       grain: settings.output.grain,
-      imageModel: settings.models.image,
-      imageUsd: settings.prices.imageUsd,
+      imageModel: imageModelFor(project, settings),
+      defaultImageModel: settings.models.image,
+      imageUsd: imageCostPerImageUsd(imageModelFor(project, settings), settings.prices.imageUsd),
       maxSpendPerVideoUsd: settings.limits.maxSpendPerVideoUsd,
     },
   };

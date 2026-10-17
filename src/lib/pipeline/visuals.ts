@@ -9,6 +9,7 @@ import type { JobContext } from "./context";
 import { CancelledError } from "./context";
 import { fileExists, limiter, sha256, withRetry } from "./util";
 import { imageHashFor, sceneSeed } from "@/shared/render";
+import { imageCostPerImageUsd, imageModelFor } from "@/shared/image-models";
 import { sceneNeedsImage } from "@/shared/costs";
 import { buildImagePrompt } from "@/shared/styles";
 import type { Format, Scene } from "@/shared/types";
@@ -46,7 +47,8 @@ export async function ensureSceneImages(ctx: JobContext, opts: { sceneIds?: stri
   }
   if (!todo.length) return result;
 
-  const provider = getImageProvider({ demo: project.demo, settings });
+  const liveModel = imageModelFor(project, settings);
+  const provider = getImageProvider({ demo: project.demo, settings, model: liveModel });
   const size = generationSize(project.format, project.demo);
   const limit = limiter(project.demo ? 4 : settings.limits.imageConcurrency);
   const stop = new AbortController();
@@ -67,8 +69,8 @@ export async function ensureSceneImages(ctx: JobContext, opts: { sceneIds?: stri
         const style = fresh.styleOverride ?? project.style;
         const { prompt, negative } = buildImagePrompt({ visualPrompt: fresh.visualPrompt, presetId: style, bible: project.options.styleBible, format: project.format });
         const seed = sceneSeed(project, fresh);
-        const wantedHash = imageHashFor({ scene: fresh, project, modelId: settings.models.image });
-        const model = project.demo ? "demo-procedural" : settings.models.image;
+        const wantedHash = imageHashFor({ scene: fresh, project, modelId: liveModel });
+        const model = project.demo ? "demo-procedural" : liveModel;
         const requestHash = sha256(JSON.stringify({ model, prompt, negative, seed, w: size.width, h: size.height, refs: refs.map((r) => path.basename(r.path)) }));
         try {
           patchScene(fresh.id, { imageStatus: "generating", error: null }, ctx.db);
@@ -82,7 +84,7 @@ export async function ensureSceneImages(ctx: JobContext, opts: { sceneIds?: stri
             rel = cached.outputRelPath;
             assetMeta = { ...cached.params, cached: true };
           } else {
-            ctx.assertBudget(project.demo ? 0 : settings.prices.imageUsd, `scene ${fresh.idx + 1} illustration`);
+            ctx.assertBudget(project.demo ? 0 : imageCostPerImageUsd(liveModel, settings.prices.imageUsd), `scene ${fresh.idx + 1} illustration`);
             ctx.checkpoint();
             const img: ImageResult = await withRetry(
               () => provider.generate({ prompt, negativePrompt: negative, width: size.width, height: size.height, seed, styleId: style, model, referenceImages: refs, label: `DEMO ART · SCENE ${String(fresh.idx + 1).padStart(2, "0")}`, signal }),

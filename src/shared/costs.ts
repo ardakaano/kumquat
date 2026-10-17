@@ -1,5 +1,6 @@
 import { countWords, spokenText } from "./script";
 import { imageHashFor } from "./render";
+import { imageCostPerImageUsd, imageModelFor } from "./image-models";
 import type { AppSettings, CostLine, CostSummary, Project, Scene } from "./types";
 
 const round = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
@@ -8,7 +9,7 @@ export function sceneNeedsImage(scene: Scene, project: Project, settings: AppSet
   if (["empty", "failed", "stale", "generating"].includes(scene.imageStatus)) return true;
   if (!scene.imageAssetId) return true;
   if (scene.imageSource === "uploaded") return false;
-  const wanted = imageHashFor({ scene, project, modelId: settings.models.image });
+  const wanted = imageHashFor({ scene, project, modelId: imageModelFor(project, settings) });
   return wanted !== scene.imageHash;
 }
 
@@ -62,10 +63,10 @@ export function estimateCost(args: {
   if (imageCount) {
     add({
       id: "images",
-      label: `Illustrations · ${settings.models.image}`,
+      label: `Illustrations · ${imageModelFor(project, settings)}`,
       units: imageCount,
       unit: "images",
-      unitPriceUsd: p.imageUsd,
+      unitPriceUsd: imageCostPerImageUsd(imageModelFor(project, settings), p.imageUsd),
     });
   }
 

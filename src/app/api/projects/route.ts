@@ -6,7 +6,7 @@ import {
   FORMATS,
   INPUT_MODES,
   LANGUAGES,
-  ProjectOptionsSchema,
+  ProjectOptionsPatchSchema,
   ProjectSourceSchema,
   STYLE_IDS,
 } from "@/shared/types";
@@ -27,7 +27,7 @@ const CreateSchema = z.object({
   keepScript: z.boolean().optional(),
   scriptText: z.string().max(60000).optional(),
   source: ProjectSourceSchema.optional(),
-  options: ProjectOptionsSchema.partial().extend({ captionStyle: z.enum(CAPTION_STYLES).optional() }).optional(),
+  options: ProjectOptionsPatchSchema.optional(),
 });
 
 export const POST = handle(async (req) => {

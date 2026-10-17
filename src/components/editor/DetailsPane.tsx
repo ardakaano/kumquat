@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { mediaUrl } from "@/components/common/api";
+import { mediaUrl, useApi } from "@/components/common/api";
 import { Bar } from "@/components/common/Bar";
 import type { Bundle, BundleScene } from "@/components/common/types";
 import { ErrorNote, Field, NativeSelect, Note } from "@/components/common/ui";
@@ -210,6 +210,26 @@ function ScriptTab({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
   );
 }
 
+interface ModelRow { id: string; label: string; unit: string; perImageUsd: number }
+
+function ImageModelField({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
+  const { data } = useApi<{ models: ModelRow[] }>("/api/image-models");
+  const { project, settings } = bundle;
+  if (project.demo) return <Field label="Illustrations"><p className="rounded-lg border border-border bg-background px-3 py-2 text-[12.5px] text-muted-foreground">DEMO art, generated on this Mac. Free.</p></Field>;
+  const models = data?.models ?? [];
+  const current = settings.imageModel;
+  const known = models.some((m) => m.id === current);
+  const money = (n: number) => (n < 0.1 ? `$${n.toFixed(3)}` : `$${n.toFixed(2)}`);
+  return (
+    <Field label="Illustration model" htmlFor="look-img" hint="Changing it marks every illustration stale. Nothing regenerates, and nothing is billed, until you approve a run.">
+      <NativeSelect id="look-img" disabled={Boolean(bundle.activeJob)} value={current} onChange={(e) => void ops.patchProject({ options: { imageModel: e.target.value } })}>
+        {!known ? <option value={current}>{current} · price from Settings</option> : null}
+        {models.map((m) => <option key={m.id} value={m.id}>{m.label} · ≈ {money(m.perImageUsd)} per image{m.unit === "usage" ? " (assumed)" : ""}</option>)}
+      </NativeSelect>
+    </Field>
+  );
+}
+
 function LookTab({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
   const { project } = bundle;
   const bible = project.options.styleBible;
@@ -241,6 +261,8 @@ function LookTab({ bundle, ops }: { bundle: Bundle; ops: Ops }) {
           </div>
         </div>
       </Field>
+
+      <ImageModelField bundle={bundle} ops={ops} />
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Captions" htmlFor="look-cap">

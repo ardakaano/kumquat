@@ -1,3 +1,4 @@
+import { imageCostPerImageUsd } from "@/shared/image-models";
 import type { AppSettings } from "@/shared/types";
 import { AnthropicScriptProvider } from "./anthropic";
 import { DemoImageProvider } from "./demo/image";
@@ -21,10 +22,10 @@ export function getScriptProvider(args: { demo: boolean; settings: AppSettings; 
   return new AnthropicScriptProvider({ model: args.settings.models.script });
 }
 
-export function getImageProvider(args: { demo: boolean; settings: AppSettings }): ImageProvider {
+export function getImageProvider(args: { demo: boolean; settings: AppSettings; model?: string }): ImageProvider {
   if (args.demo) return new DemoImageProvider();
   if (!keyPresent("FAL_KEY")) throw new ProviderError("FAL_KEY is not set. Add it to .env or switch this project to DEMO mode.", "fal", "auth");
-  return new FalImageProvider({ imageUsd: args.settings.prices.imageUsd, videoPerSecondUsd: args.settings.prices.imageToVideoPerSecondUsd });
+  return new FalImageProvider({ imageUsd: imageCostPerImageUsd(args.model ?? args.settings.models.image, args.settings.prices.imageUsd), videoPerSecondUsd: args.settings.prices.imageToVideoPerSecondUsd });
 }
 
 export function getVoiceProvider(args: { demo: boolean; settings: AppSettings }): VoiceProvider {

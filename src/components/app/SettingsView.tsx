@@ -27,7 +27,7 @@ function ImageModelField({ draft, setDraft }: { draft: AppSettings; setDraft: (s
   const money = (n: number) => (n < 0.1 ? `$${n.toFixed(3)}` : `$${n.toFixed(2)}`);
   return (
     <div className="space-y-2 sm:col-span-2">
-      <Field label="Image model (fal.ai)" htmlFor="m-image" hint="Changing it marks every illustration stale; nothing regenerates until you approve it. Prices come from fal's pricing API when a key is set.">
+      <Field label="Default image model (fal.ai)" htmlFor="m-image" hint="Only a suggestion: every new video asks you to choose its model, and projects that never chose one use this. Prices come from fal's pricing API when a key is set.">
         <NativeSelect
           id="m-image"
           value={custom ? "__custom" : current ? current.id : "__custom"}

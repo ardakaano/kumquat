@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { body, handle, json, type Ctx } from "@/lib/api";
 import { deleteProjectById, getBundle, updateProject } from "@/lib/projects";
-import { CAPTION_STYLES, FORMATS, LANGUAGES, ProjectOptionsSchema, ProjectSourceSchema, STYLE_IDS } from "@/shared/types";
+import { CAPTION_STYLES, FORMATS, LANGUAGES, ProjectOptionsPatchSchema, ProjectSourceSchema, STYLE_IDS } from "@/shared/types";
 
 type P = Ctx<{ id: string }>;
 
@@ -20,7 +20,7 @@ const PatchSchema = z.object({
   keepScript: z.boolean().optional(),
   scriptText: z.string().max(60000).optional(),
   scriptLabel: z.string().max(120).optional(),
-  options: ProjectOptionsSchema.partial().extend({ captionStyle: z.enum(CAPTION_STYLES).optional() }).optional(),
+  options: ProjectOptionsPatchSchema.optional(),
   source: ProjectSourceSchema.partial().optional(),
 });
 

@@ -1,4 +1,5 @@
 import { renderHashFor, imageHashFor } from "./render";
+import { imageModelFor } from "./image-models";
 import { verifyVerbatim } from "./script";
 import type {
   AppSettings,
@@ -98,7 +99,7 @@ export function deriveSteps(args: {
   const hashesOk = scenes.every((s) => {
     if (!s.imageAssetId) return false;
     if (s.imageSource === "uploaded") return true;
-    return s.imageHash === imageHashFor({ scene: s, project, modelId: settings.models.image });
+    return s.imageHash === imageHashFor({ scene: s, project, modelId: imageModelFor(project, settings) });
   });
   set("visuals", !anyImage ? "pending" : allReady && hashesOk ? "ready" : "stale");
 

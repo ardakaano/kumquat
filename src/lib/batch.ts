@@ -24,6 +24,7 @@ import { parseBatchCsv, type BatchRow } from "@/shared/batch";
 import { toCsv } from "@/shared/csv";
 import { toCents } from "@/shared/costs";
 import { segmentScript, slugify, spokenText } from "@/shared/script";
+import { imageCostPerImageUsd } from "@/shared/image-models";
 import type { AppSettings, Language } from "@/shared/types";
 import { isRunning } from "@/shared/state";
 
@@ -38,7 +39,7 @@ export interface PreviewRow extends BatchRow {
   warnings: string[];
 }
 
-function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean): PreviewRow {
+function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean, imageUsd: number): PreviewRow {
   const wpm = settingsWpm(settings, row.language);
   const warnings: string[] = [];
   let scenes: number;
@@ -53,7 +54,7 @@ function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean): Previ
   const p = settings.prices;
   let usd = 0;
   if (!demo) {
-    usd += (chars / 1000) * p.voicePer1kCharsUsd + scenes * p.imageUsd;
+    usd += (chars / 1000) * p.voicePer1kCharsUsd + scenes * imageUsd;
     const inTok = row.mode === "script" ? scenes * 110 + 900 : 2500 + (row.mode === "topic" ? 4000 : 0);
     const outTok = row.mode === "script" ? scenes * 110 + 300 : Math.round((row.durationSeconds / 60) * wpm * 1.5) + 400;
     usd += (inTok * p.claudeInputPerMTokUsd + outTok * p.claudeOutputPerMTokUsd) / 1e6;
@@ -63,17 +64,21 @@ function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean): Previ
   return { ...row, effectiveDemo: demo, scenes, estimateUsd: Number(usd.toFixed(3)), warnings };
 }
 
-export function previewBatch(csv: string, opts: { demo?: boolean } = {}) {
+export function previewBatch(csv: string, opts: { demo?: boolean; imageModel?: string } = {}) {
   const settings = getSettings();
   const { rows, issues, columns } = parseBatchCsv(csv, defaultsFor(settings));
   const keys = keyStatus();
-  const out = rows.map((r) => estimateRow(r, settings, r.demo ?? opts.demo ?? false));
+  const model = opts.imageModel?.trim() || settings.models.image;
+  const imageUsd = imageCostPerImageUsd(model, settings.prices.imageUsd);
+  const out = rows.map((r) => estimateRow(r, settings, r.demo ?? opts.demo ?? false, imageUsd));
   const total = Number(out.reduce((a, r) => a + r.estimateUsd, 0).toFixed(3));
   return {
     rows: out,
     issues,
     columns,
     totals: { rows: out.length, estimateUsd: total, demoRows: out.filter((r) => r.effectiveDemo).length },
+    imageModel: model,
+    imageUsd,
     ceilingUsd: settings.limits.maxBatchSpendUsd,
     suggestedMaxSpendCents: out.every((r) => r.effectiveDemo) ? 0 : Math.min(toCents(settings.limits.maxBatchSpendUsd), Math.max(50, toCents(total * 1.3))),
     maxParallel: settings.limits.maxParallelJobs,
@@ -91,16 +96,17 @@ export interface BatchResult {
 
 export async function createBatch(
   csv: string,
-  opts: { name: string; demo: boolean; maxParallel: number; maxSpendCents: number | null; confirmed: boolean; voices: Partial<Record<Language, string>>; voiceLabels?: Partial<Record<Language, string>> },
+  opts: { name: string; demo: boolean; maxParallel: number; maxSpendCents: number | null; confirmed: boolean; voices: Partial<Record<Language, string>>; voiceLabels?: Partial<Record<Language, string>>; imageModel?: string },
 ) {
   const settings = getSettings();
-  const preview = previewBatch(csv, { demo: opts.demo });
+  const preview = previewBatch(csv, { demo: opts.demo, imageModel: opts.imageModel });
   if (!preview.rows.length) throw new ApiError(400, preview.issues[0]?.message ?? "The CSV has no usable rows.", "empty_batch");
   if (preview.issues.some((i) => i.line === 1)) throw new ApiError(400, preview.issues[0].message, "bad_header");
   if (!opts.confirmed) throw new ApiError(400, "Confirm the language and the narration voice of every group before starting the batch.", "confirmation_required");
   const missingVoice = [...new Set(preview.rows.filter((r) => !r.voiceId && !opts.voices[r.language]).map((r) => r.language))];
   if (missingVoice.length) throw new ApiError(400, `Choose and confirm a narration voice for: ${missingVoice.map((l) => (l === "tr" ? "Türkçe" : "English")).join(", ")}.`, "voice_required");
   const allDemo = preview.rows.every((r) => r.effectiveDemo);
+  if (!allDemo && !opts.imageModel?.trim()) throw new ApiError(400, "Choose the illustration model for this batch before starting it.", "image_model_required");
   if (!allDemo) {
     if (opts.maxSpendCents == null) throw new ApiError(400, "Set a maximum spend for the whole batch before starting.", "max_spend_required");
     if (opts.maxSpendCents < toCents(preview.totals.estimateUsd)) throw new ApiError(400, `Batch maximum (${opts.maxSpendCents}¢) is below the estimated total (${toCents(preview.totals.estimateUsd)}¢).`, "max_spend_low");
@@ -133,6 +139,7 @@ export async function createBatch(
           voiceLabel: row.voiceId ? "" : opts.voiceLabels?.[row.language] ?? "",
           languageConfirmed: true,
           voiceConfirmed: true,
+          imageModel: demo ? "" : opts.imageModel?.trim() ?? "",
         },
         batchId: batch.id,
       });

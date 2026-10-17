@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, useApi } from "@/components/common/api";
 import { ErrorNote, Field, Note, PageHeader } from "@/components/common/ui";
 import { VoicePicker } from "@/components/common/Confirmations";
+import { ImageModelPicker } from "@/components/common/ImageModelPicker";
 import { formatUsd } from "@/shared/format";
 import { toCsv } from "@/shared/csv";
 import { SAMPLE_SCRIPTS } from "@/shared/samples";
@@ -26,6 +27,8 @@ interface Preview {
   ceilingUsd: number;
   suggestedMaxSpendCents: number;
   maxParallel: number;
+  imageModel?: string;
+  imageUsd?: number;
   keys: { anthropic: boolean; fal: boolean; elevenlabs: boolean };
 }
 
@@ -46,6 +49,7 @@ export function BatchNew() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<"preview" | "start" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imageModel, setImageModel] = useState("");
   const [langOk, setLangOk] = useState<Partial<Record<Language, boolean>>>({});
   const [voice, setVoice] = useState<Partial<Record<Language, { id: string; label: string; ok: boolean }>>>({});
   const file = useRef<HTMLInputElement>(null);
@@ -65,7 +69,7 @@ export function BatchNew() {
       setBusy("preview");
       setError(null);
       try {
-        const p = await api<Preview>("/api/batches/preview", { method: "POST", json: { csv, demo } });
+        const p = await api<Preview>("/api/batches/preview", { method: "POST", json: { csv, demo, imageModel } });
         setPreview(p);
         setMaxParallel((m) => Math.min(m, 4) || p.maxParallel);
         setMaxUsd((cur) => (cur === "" || !touched.current ? (p.suggestedMaxSpendCents / 100).toFixed(2) : cur));
@@ -77,7 +81,7 @@ export function BatchNew() {
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [csv, demo]);
+  }, [csv, demo, imageModel]);
 
   const allDemo = preview ? preview.rows.every((r) => r.effectiveDemo) : demo;
   const cents = Math.round(Number(maxUsd) * 100);
@@ -95,7 +99,8 @@ export function BatchNew() {
     return [...out.entries()];
   }, [preview]);
   const confirmedAll = groups.length > 0 && groups.every(([l, g]) => langOk[l] && (g.needsVoice === 0 || voice[l]?.ok));
-  const canStart = Boolean(preview && preview.rows.length && !lowCap && !highCap && !fatal && busy === null && confirmedAll);
+  const modelOk = allDemo || imageModel !== "";
+  const canStart = Boolean(preview && preview.rows.length && !lowCap && !highCap && !fatal && busy === null && confirmedAll && modelOk);
   const download = useMemo(() => `data:text/csv;charset=utf-8,${encodeURIComponent(TEMPLATE)}`, []);
 
   async function start() {
@@ -109,6 +114,7 @@ export function BatchNew() {
           maxParallel,
           maxSpendCents: allDemo ? 0 : cents,
           confirmed: confirmedAll,
+          imageModel: allDemo ? "" : imageModel,
           voices: Object.fromEntries(groups.filter(([l]) => voice[l]?.ok).map(([l]) => [l, voice[l]!.id])),
           voiceLabels: Object.fromEntries(groups.filter(([l]) => voice[l]?.ok).map(([l]) => [l, voice[l]!.label])),
         },
@@ -188,6 +194,20 @@ export function BatchNew() {
                   </div>
                 ))}
                 {!confirmedAll ? <p className="text-[12px] text-warning">Start is locked until every group has its language confirmed and a voice chosen and confirmed.</p> : null}
+                {!allDemo ? (
+                  <div className="panel space-y-3 p-5">
+                    <h3 className="text-[14px] font-semibold">Illustration model <span className="font-normal text-warning">· required, applies to every video</span></h3>
+                    <ImageModelPicker
+                      value={imageModel}
+                      confirmed={imageModel !== ""}
+                      suggestedId={preview.imageModel ?? ""}
+                      scenes={Math.max(1, Math.round(preview.rows.reduce((a, r) => a + r.scenes, 0) / Math.max(1, preview.rows.length)))}
+                      fallbackUsd={preview.imageUsd ?? 0.05}
+                      onChoose={setImageModel}
+                    />
+                    {imageModel === "" ? <p className="text-[12px] text-warning">Start is locked until a model is chosen. The estimate above uses your Settings default until then.</p> : null}
+                  </div>
+                ) : null}
               </section>
             ) : null}
 

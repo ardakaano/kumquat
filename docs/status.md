@@ -8,8 +8,8 @@ Last full run: 17 Oct 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chro
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **120 passed**, 8 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
-| Browser (`npm run test:e2e`, Chrome, 1280×800) | **9 passed** quick tests; with `E2E_GENERATE=1` **11 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
+| Unit + integration (`npm test`) | **129 passed**, 9 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Browser (`npm run test:e2e`, Chrome, 1280×800) | **10 passed** quick tests; with `E2E_GENERATE=1` **12 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
 | `npm run typecheck` | clean |
 | `npm run lint` | 0 errors, 21 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
@@ -37,7 +37,7 @@ Demo render time: about 2 minutes on this machine for 44 s of video (8 cores, AN
 ## Implemented
 
 **Product**
-- Five input modes plus CSV batch; wizard (Mode → Source → Settings → Script → Storyboard); Projects library with search and grid/list; Templates; Style Library; Settings.
+- Five input modes plus CSV batch; wizard (Mode → Source → Settings → Illustrations → Script → Storyboard); Projects library with search and grid/list; Templates; Style Library; Settings.
 - Editor: storyboard with drag reorder, split, merge, per-scene regenerate, style override, image upload; Remotion Player preview with safe-area guides, caption toggle and canvas ratio; waveform with scene boundaries and selectable, nudgeable caption words; pipeline, cost and validation views; keyboard shortcuts; collapsible panes; narrow-screen notice.
 - Keep Original Script lock, Polish copy / Fit to duration / Preserve verbatim with diff and version history.
 - Four style presets, per-project style bible (notes, extra prompt, up to 6 reference images).
@@ -64,6 +64,9 @@ After the owner added keys, only free read-only calls were made:
 - `eleven_v4` on the Text-to-Speech endpoint: documentation lists it for content creation, but it was not exercised. Alignment is deliberately off for v3/v4 (see decisions).
 - Claude web-search research and claim verification beyond the mocked flow.
 - Reference-image conditioning on fal models (only attempted for Kontext/edit-style model IDs).
+
+## Image model per project
+`options.imageModel` drives estimates, staleness and billing (`imageModelFor` / `imageCostPerImageUsd`). The wizard's Illustrations step forces the choice on live projects; the Look tab and the batch page set it too; Settings holds only the suggestion. Also fixed: a partial options PATCH no longer resets untouched options (Zod 4 default-filling), covered by a regression test.
 
 ## Image models
 

@@ -11,6 +11,7 @@ const Create = z.object({
   maxParallel: z.number().int().min(1).max(4).default(1),
   maxSpendCents: z.number().int().min(0).nullable().default(null),
   confirmed: z.boolean().default(false),
+  imageModel: z.string().max(200).default(""),
   voices: z.partialRecord(z.enum(["tr", "en"]), z.string().max(200)).default({}),
   voiceLabels: z.partialRecord(z.enum(["tr", "en"]), z.string().max(200)).default({}),
 });

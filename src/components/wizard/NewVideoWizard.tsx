@@ -29,6 +29,7 @@ import type { Bundle } from "@/components/common/types";
 import { Bar } from "@/components/common/Bar";
 import { ErrorNote, Field, NativeSelect, Note, PageHeader, Segmented } from "@/components/common/ui";
 import { LanguageConfirm, VoicePicker } from "@/components/common/Confirmations";
+import { ImageModelPicker } from "@/components/common/ImageModelPicker";
 import { Dropzone } from "./Dropzone";
 import { RewriteDialog } from "./RewriteDialog";
 import { StylePicker } from "./StylePicker";
@@ -36,11 +37,12 @@ import { cn } from "@/lib/utils";
 import { formatDuration, formatUsd } from "@/shared/format";
 import { estimateSpeakingMs, countWords, findTags, normalizeScript } from "@/shared/script";
 import { SAMPLE_SCRIPTS } from "@/shared/samples";
+import { approxSceneCount } from "@/shared/image-models";
 import { templateById } from "@/shared/templates";
 import { STYLE_PRESETS } from "@/shared/styles";
 import { CAPTION_STYLES, STYLE_IDS, type AppSettings, type CaptionStyle, type Format, type InputMode, type Language, type StyleId } from "@/shared/types";
 
-const STEPS = ["Mode", "Source", "Settings", "Script", "Storyboard"] as const;
+const STEPS = ["Mode", "Source", "Settings", "Illustrations", "Script", "Storyboard"] as const;
 
 const MODES: { id: InputMode; icon: typeof FileText; title: string; blurb: string; badge?: string }[] = [
   { id: "script", icon: FileText, title: "Script to Video", blurb: "Paste a finished script. It stays word for word; Frameflow only splits it into scenes and writes visual directions.", badge: "Start here" },
@@ -72,6 +74,8 @@ interface Form {
   voiceLabel: string;
   languageConfirmed: boolean;
   voiceConfirmed: boolean;
+  imageModel: string;
+  imageModelConfirmed: boolean;
   script: string;
   keepScript: boolean;
   topic: string;
@@ -99,6 +103,8 @@ const INITIAL: Form = {
   voiceLabel: "",
   languageConfirmed: false,
   voiceConfirmed: false,
+  imageModel: "",
+  imageModelConfirmed: false,
   script: "",
   keepScript: true,
   topic: "",
@@ -229,6 +235,8 @@ export function NewVideoWizard() {
             voiceLabel: p.options.voiceLabel,
             languageConfirmed: p.options.languageConfirmed,
             voiceConfirmed: p.options.voiceConfirmed,
+            imageModel: p.options.imageModel,
+            imageModelConfirmed: Boolean(p.options.imageModel),
             script: p.mode === "script" ? p.scriptText : s.script,
             keepScript: p.keepScript,
             topic: p.source.topic ?? "",
@@ -240,7 +248,11 @@ export function NewVideoWizard() {
             url: p.source.url ?? "",
             transcript: p.source.transcriptText ?? "",
           }));
-          const target = b.scenes.length ? 5 : p.scriptText ? 4 : 3;
+          const o = p.options;
+          const needsSettings = !o.languageConfirmed || (p.mode !== "audio" && !o.voiceConfirmed);
+          const needsModel = !p.demo && !o.imageModel;
+          const hasSource = Boolean(p.scriptText || p.source.extractedText || p.source.topic);
+          const target = b.scenes.length ? 6 : !hasSource ? 2 : needsSettings ? 3 : needsModel ? 4 : 5;
           setStep(target);
           setMaxStep(target);
         })
@@ -288,6 +300,7 @@ export function NewVideoWizard() {
     voiceLabel: f.voiceLabel,
     languageConfirmed: f.languageConfirmed,
     voiceConfirmed: f.voiceConfirmed,
+    imageModel: f.imageModelConfirmed ? f.imageModel : "",
   });
 
   async function ensureProject(): Promise<string> {
@@ -415,6 +428,14 @@ export function NewVideoWizard() {
     });
   }
 
+  async function continueFromImages() {
+    await run("save-images", async () => {
+      const id = await ensureProject();
+      await patch(id, { options: { imageModel: f.demo || !f.imageModelConfirmed ? "" : f.imageModel } });
+      go(5);
+    });
+  }
+
   async function draftNow() {
     await run("draft", async () => {
       const id = await ensureProject();
@@ -455,7 +476,7 @@ export function NewVideoWizard() {
       const b = await post<Bundle & { storyboard?: { warnings: string[] } }>(id, { action: "approve_script" });
       setBundle(b);
       for (const w of b.storyboard?.warnings ?? []) toast.warning(w);
-      go(5);
+      go(6);
     });
   }
 
@@ -493,12 +514,13 @@ export function NewVideoWizard() {
     <div className="mx-auto w-full max-w-[1100px] px-6 py-8 lg:px-10 lg:py-10">
       <PageHeader
         eyebrow={`New video · step ${step} of ${STEPS.length}`}
-        title={["What are you starting from?", "Add your source", "Choose the look and sound", "Review the narration", "Your storyboard is ready"][step - 1]}
+        title={["What are you starting from?", "Add your source", "Choose the look and sound", "Choose the illustration model", "Review the narration", "Your storyboard is ready"][step - 1]}
         description={
           [
             "Five ways in. Your material always belongs to you: nothing is rewritten unless you ask.",
             "Everything here stays on this Mac until you generate.",
-            "Language, length, format, voice, style and captions. You can change all of it later in the editor.",
+            "Language, length, format, voice, style and captions. You can change most of it later in the editor.",
+            "Every scene gets one generated illustration, and each model looks and costs differently. You choose; you can switch later in the editor.",
             "This is the text that will be spoken. Approve it to build the storyboard (free; nothing is generated yet).",
             "Scenes and visual directions are drafted. No images or audio have been generated, so nothing has been spent.",
           ][step - 1]
@@ -766,8 +788,40 @@ export function NewVideoWizard() {
           </div>
         ) : null}
 
-        {/* ------------------------------ 4. Script ------------------------------ */}
-        {step === 4 && p ? (
+        {/* ------------------------------ 4. Illustrations ------------------------------ */}
+        {step === 4 ? (
+          <div className="space-y-6">
+            {f.demo ? (
+              <div className="panel space-y-2 p-5">
+                <h2 className="text-[14px] font-semibold">DEMO art <span className="font-normal text-success">· free</span></h2>
+                <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">DEMO mode draws procedural placeholder art on this Mac, so there is no image model to choose and nothing is billed. To pick a real model, go back and turn DEMO mode off in step 3.</p>
+              </div>
+            ) : (
+              <section aria-labelledby="img-h" className="space-y-3">
+                <h2 id="img-h" className="text-[14px] font-semibold">Illustration model <span className="font-normal text-warning">· required</span></h2>
+                <p className="max-w-2xl text-[12.5px] text-muted-foreground">Prices are per image at the size Frameflow requests. Roughly {approxSceneCount(f.targetSeconds)} scenes are expected for {f.targetSeconds} seconds; the real count is known after the storyboard.</p>
+                <ImageModelPicker
+                  value={f.imageModel}
+                  confirmed={f.imageModelConfirmed}
+                  suggestedId={settings?.models.image ?? ""}
+                  scenes={approxSceneCount(f.targetSeconds)}
+                  fallbackUsd={settings?.prices.imageUsd ?? 0.05}
+                  onChoose={(id) => upd({ imageModel: id, imageModelConfirmed: true })}
+                />
+              </section>
+            )}
+            {!f.demo && !f.imageModelConfirmed ? <p className="text-right text-[12px] text-warning">To continue: choose an illustration model.</p> : null}
+            <div className="flex items-center justify-between">
+              <Button variant="ghost" onClick={() => go(3)}><ArrowLeft data-icon="inline-start" /> Back</Button>
+              <Button onClick={continueFromImages} disabled={busy === "save-images" || (!f.demo && !f.imageModelConfirmed)} title={!f.demo && !f.imageModelConfirmed ? "First choose an illustration model" : undefined}>
+                {busy === "save-images" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : null} Continue <ArrowRight data-icon="inline-end" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* ------------------------------ 5. Script ------------------------------ */}
+        {step === 5 && p ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="space-y-5">
               {needsDraft && !p.scriptText ? (
@@ -853,7 +907,7 @@ export function NewVideoWizard() {
               ) : null}
 
               <div className="flex items-center justify-between pt-2">
-                <Button variant="ghost" onClick={() => go(3)}><ArrowLeft data-icon="inline-start" /> Back</Button>
+                <Button variant="ghost" onClick={() => go(4)}><ArrowLeft data-icon="inline-start" /> Back</Button>
                 <Button onClick={approve} disabled={!scriptDraft.trim() || busy === "approve" || unreviewed > 0 || (needsDraft && !p.scriptText)} title={unreviewed ? `${unreviewed} claim(s) still need review` : undefined}>
                   {busy === "approve" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />} {busy === "approve" ? "Building storyboard…" : "Approve script & build storyboard"}
                 </Button>
@@ -870,6 +924,7 @@ export function NewVideoWizard() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Style</span><span>{STYLE_PRESETS[f.style].name}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Format</span><span>{f.format}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Providers</span><span>{f.demo ? "DEMO (local)" : "Live"}</span></div>
+                <div className="flex justify-between gap-3"><span className="shrink-0 text-muted-foreground">Illustrations</span><span className="truncate font-mono text-[11.5px]">{f.demo ? "DEMO art" : f.imageModel || "—"}</span></div>
               </div>
               {(f.mode === "document" || f.mode === "url") && p.source.extractedText ? (
                 <div className="panel p-4">
@@ -884,8 +939,8 @@ export function NewVideoWizard() {
           </div>
         ) : null}
 
-        {/* ------------------------------ 5. Storyboard ------------------------------ */}
-        {step === 5 && bundle ? (
+        {/* ------------------------------ 6. Storyboard ------------------------------ */}
+        {step === 6 && bundle ? (
           <div className="space-y-6">
             <div className="grid gap-3 sm:grid-cols-4">
               <Stat label="Scenes" value={bundle.scenes.length} />
@@ -918,7 +973,7 @@ export function NewVideoWizard() {
             </ol>
 
             <div className="flex items-center justify-between">
-              <Button variant="ghost" onClick={() => go(4)}><ArrowLeft data-icon="inline-start" /> Back to script</Button>
+              <Button variant="ghost" onClick={() => go(5)}><ArrowLeft data-icon="inline-start" /> Back to script</Button>
               <div className="flex items-center gap-2">
                 <Link href="/projects" className="text-[13px] text-muted-foreground hover:text-foreground">Save for later</Link>
                 <Button onClick={() => router.push(`/projects/${bundle.project.id}`)}>Open storyboard editor <ArrowRight data-icon="inline-end" /></Button>

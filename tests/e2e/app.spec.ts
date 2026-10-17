@@ -43,6 +43,9 @@ async function createStoryboardViaWizard(page: Page) {
   if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
   await confirmLanguageAndVoice(page, "English");
   await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the illustration model" })).toBeVisible();
+  await expect(page.getByText(/DEMO mode draws procedural placeholder art/)).toBeVisible();
+  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review the narration" })).toBeVisible();
   await expect(page.getByText("Script locked: spoken text is verbatim")).toBeVisible();
   await page.getByRole("button", { name: /Approve script & build storyboard/ }).click();
@@ -111,6 +114,8 @@ async function toSettings(page: Page, opts: { voice?: boolean } = {}) {
   if ((await demo.getAttribute("aria-checked")) !== "true") await demo.click();
   await confirmLanguageAndVoice(page, "English", opts);
   await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByRole("heading", { name: "Choose the illustration model" })).toBeVisible();
+  await page.getByRole("button", { name: /Continue/ }).click();
   await expect(page.getByRole("heading", { name: "Review the narration" })).toBeVisible();
 }
 
@@ -150,6 +155,38 @@ test("language and voice are never assumed: Continue stays locked until both are
   await page.getByRole("radio", { name: /^English/ }).click();
   await expect(page.getByText(/Voice confirmed/)).toHaveCount(0);
   await expect(next).toBeDisabled();
+});
+
+test("live mode: the illustration model is chosen, never assumed, and is saved on the project", async ({ page, request }) => {
+  const res = await request.post("/api/projects", { data: { mode: "script", language: "en", style: "vintage-engraving", format: "9:16", targetSeconds: 45, demo: false, scriptText: "In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe alive. Within fifty years millions of books were in circulation.", options: { languageConfirmed: true, voiceConfirmed: true, voiceId: "voice-test", voiceLabel: "Test voice" } } });
+  const { project } = (await res.json()) as { project: { id: string; options: { imageModel: string } } };
+  created.add(project.id);
+  expect(project.options.imageModel).toBe("");
+
+  // resuming a live draft whose model was never chosen lands on the model step
+  await page.goto(`/new?project=${project.id}`);
+  await expect(page.getByRole("heading", { name: "Choose the illustration model" })).toBeVisible();
+  const next = page.getByRole("button", { name: /Continue/ });
+  await expect(next).toBeDisabled();
+  await expect(page.getByText(/To continue: choose an illustration model/)).toBeVisible();
+  const group = page.getByRole("radiogroup", { name: "Illustration model" });
+  await expect(group.getByRole("radio").first()).toBeVisible();
+  await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByText("Your Settings default · click to choose")).toBeVisible();
+  await expect(group.getByText(/per image/).first()).toBeVisible();
+
+  await group.getByRole("radio", { name: /Seedream V5 Flash/ }).click();
+  await expect(page.getByText("Chosen", { exact: true })).toBeVisible();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page.getByRole("heading", { name: "Review the narration" })).toBeVisible();
+
+  const saved = (await (await request.get(`/api/projects/${project.id}`)).json()) as { project: { options: { imageModel: string } }; plan?: { estimate: { lines: { id: string; unitPriceUsd: number; label: string }[] } } };
+  expect(saved.project.options.imageModel).toBe("bytedance/seedream/v5/flash/text-to-image");
+
+  // going back keeps the choice
+  await page.getByRole("button", { name: /^Back$/ }).click();
+  await expect(page.getByRole("radio", { name: /Seedream V5 Flash/ })).toHaveAttribute("aria-checked", "true");
 });
 
 test("generation is blocked at the last gate until language and voice are confirmed (demo shortcut path)", async ({ page, request }) => {
@@ -246,6 +283,10 @@ test("batch CSV preview shows per-row cost and refuses unsupported modes", async
   await page.getByRole("switch", { name: "Confirm English content" }).click();
   await page.getByRole("radiogroup", { name: "Narration voice" }).getByRole("radio").first().click();
   await page.getByRole("button", { name: /^Use this voice/ }).click();
+  // live rows also need an explicit illustration model
+  await expect(page.getByRole("button", { name: /Start batch/ })).toBeDisabled();
+  await expect(page.getByText(/Start is locked until a model is chosen/)).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Illustration model" }).getByRole("radio", { name: /Recraft V4.1 Flash/ }).click();
   await expect(page.getByRole("button", { name: /Start batch/ })).toBeEnabled();
 });
 

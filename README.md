@@ -50,7 +50,7 @@ Settings shows each key as Set / Not set. Model IDs, unit prices, spending ceili
 | **Audio to Video** | Your `.mp3`/`.wav` is authoritative: ElevenLabs narration is never called, and the video is exactly as long as the audio. Paste or transcribe a transcript and correct it. |
 | **Batch from CSV** | Many videos at once with a whole-batch cost preview, a maximum spend, parallelism limit, per-video progress, retry of failures and an export folder. |
 
-Language and voice are always chosen by you: the wizard asks for the language and for a voice you can listen to and confirm, and generation will not start without both (also for demos and batches).
+Language, voice and the illustration model are always chosen by you: the wizard asks for the language, for a voice you can listen to and confirm, and for the image model with its price per image; generation will not start without them (also for demos and batches).
 
 The editor has three panes: storyboard (drag to reorder, split, merge, regenerate one scene), a live Remotion preview with waveform timeline, safe-area guides and caption controls, and scene details (visual prompt, transition, motion, style override, image upload, duration).
 
@@ -64,7 +64,7 @@ Exports: MP4 (H.264 + AAC, 1080×1920, 30 fps), SRT, narration audio, a JSON man
 | `npm run dev:web` / `npm run worker` | Run them separately |
 | `npm run stop` | Stop web UI and worker |
 | `npm run build && npm start` | Production build and run |
-| `npm test` | 120 unit and integration tests (Vitest, isolated temp data) |
+| `npm test` | 129 unit and integration tests (Vitest, isolated temp data) |
 | `npm run test:e2e` | Browser tests at 1280 px (Playwright + Chrome). `E2E_GENERATE=1` adds the full ~3 minute DEMO render |
 | `npm run typecheck`, `npm run lint` | Static checks |
 | `npm run demo` | Render a DEMO video from the command line (`npm run demo -- tr samples`) |

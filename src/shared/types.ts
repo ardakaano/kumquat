@@ -87,8 +87,31 @@ export const ProjectOptionsSchema = z.object({
   /** Set only by an explicit user action: language and voice are never assumed. */
   languageConfirmed: z.boolean().default(false),
   voiceConfirmed: z.boolean().default(false),
+  /** Illustration model for this project. Empty means the default from Settings. */
+  imageModel: z.string().max(200).default(""),
 });
 export type ProjectOptions = z.infer<typeof ProjectOptionsSchema>;
+
+/**
+ * A partial update of the options. Zod 4 applies defaults inside optional fields, so `ProjectOptionsSchema.partial()`
+ * would silently reset every field that was not sent (voice, confirmations, music, ...). This schema never invents values.
+ */
+export const ProjectOptionsPatchSchema = z.object({
+  voiceId: z.string().optional(),
+  voiceLabel: z.string().optional(),
+  voiceModel: z.string().optional(),
+  captionStyle: z.enum(CAPTION_STYLES).optional(),
+  music: z.object({ enabled: z.boolean().optional(), assetId: z.string().nullable().optional() }).optional(),
+  hookTitle: z.boolean().optional(),
+  styleBible: StyleBibleSchema.optional(),
+  maxSpendCents: z.number().int().nonnegative().nullable().optional(),
+  animatedScenes: z.number().int().min(0).max(12).optional(),
+  transcription: z.enum(["manual", "provider"]).optional(),
+  languageConfirmed: z.boolean().optional(),
+  voiceConfirmed: z.boolean().optional(),
+  imageModel: z.string().max(200).optional(),
+});
+export type ProjectOptionsPatch = z.infer<typeof ProjectOptionsPatchSchema>;
 
 export const ClaimSchema = z.object({
   id: z.string(),
