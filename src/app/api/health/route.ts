@@ -33,7 +33,7 @@ export const GET = handle(async () => {
     ffmpeg: t.ffmpeg,
     ffprobe: t.ffprobe,
     keys,
-    anyKey: Object.values(keys).some(Boolean),
+    anyKey: keys.anthropic || keys.openrouter || keys.fal || keys.elevenlabs,
     allKeys: keys.fal && keys.elevenlabs && (keys.anthropic || keys.openrouter),
     worker: { alive: Boolean(w?.alive), running: w?.running ?? 0, pid: w?.pid ?? null },
     dataDir: DATA_DIR,

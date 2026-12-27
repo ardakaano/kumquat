@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderOpen, LayoutTemplate, Palette, Plus, Settings, type LucideIcon } from "lucide-react";
+import { FolderOpen, LayoutTemplate, Palette, Plus, Settings, TrendingUp, type LucideIcon } from "lucide-react";
 import { useApi } from "@/components/common/api";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const NAV: { href: string; label: string; icon: LucideIcon; match: (p: string) =
   { href: "/new", label: "New Video", icon: Plus, match: (p) => p.startsWith("/new") },
   { href: "/projects", label: "Projects", icon: FolderOpen, match: (p) => p.startsWith("/projects") },
   { href: "/templates", label: "Templates", icon: LayoutTemplate, match: (p) => p.startsWith("/templates") },
+  { href: "/trends", label: "Trend Radar", icon: TrendingUp, match: (p) => p.startsWith("/trends") },
   { href: "/styles", label: "Style Library", icon: Palette, match: (p) => p.startsWith("/styles") },
   { href: "/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/settings") },
 ];

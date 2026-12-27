@@ -7,6 +7,7 @@ const LOGOS: Record<string, { src: string; alt: string; wide?: boolean }> = {
   deepseek: { src: "/logos/deepseek.svg", alt: "DeepSeek" },
   minimax: { src: "/logos/minimax.svg", alt: "MiniMax" },
   elevenlabs: { src: "/logos/elevenlabs.svg", alt: "ElevenLabs" },
+  treg: { src: "/logos/treg.svg", alt: "treg" },
   fal: { src: "/logos/fal.svg", alt: "fal", wide: true },
 };
 

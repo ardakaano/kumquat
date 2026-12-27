@@ -15,7 +15,7 @@ import { WritingModelField } from "@/components/app/WritingModelField";
 
 interface Payload {
   settings: AppSettings;
-  keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean };
+  keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean; treg: boolean };
 }
 
 interface ModelRow { id: string; label: string; tier: string; unit: string; note: string; perImageUsd: number; live: boolean }
@@ -201,6 +201,7 @@ export function SettingsView() {
             <KeyField name="OPENROUTER_API_KEY" logo="openrouter" set={data.keys.openrouter} usedFor="Writing: DeepSeek, MiniMax and other OpenRouter models" onChanged={() => void refresh()} />
             <KeyField name="FAL_KEY" logo="fal" set={data.keys.fal} usedFor="Illustrations (fal.ai)" onChanged={() => void refresh()} />
             <KeyField name="ELEVENLABS_API_KEY" logo="elevenlabs" set={data.keys.elevenlabs} usedFor="Narration and transcription (ElevenLabs)" onChanged={() => void refresh()} />
+            <KeyField name="TREG_TOKEN" logo="treg" set={data.keys.treg} usedFor="TikTok trend research (Trend Radar, your treg token; new? go.treg.to/arda)" onChanged={() => void refresh()} />
           </div>
           <p className="mt-3 text-[11.5px] text-muted-foreground">With no keys you can still make complete videos in DEMO mode. Before any paid generation you will see an estimate and set a maximum spend.</p>
         </Section>

@@ -327,7 +327,7 @@ test("a narrow screen says the full editor is for desktop", async ({ page }) => 
 
 test("settings: keys are entered in masked fields and never shown back", async ({ page }) => {
   await page.goto("/settings");
-  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]) {
+  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY", "TREG_TOKEN"]) {
     const field = page.getByLabel(`${name} value`);
     await expect(field).toBeVisible();
     await expect(field).toHaveAttribute("type", "password");
@@ -341,6 +341,17 @@ test("settings: keys are entered in masked fields and never shown back", async (
   await expect(page.getByRole("radio", { name: /MiniMax/ })).toBeVisible();
   const api = await (await page.request.get("/api/settings")).text();
   expect(api).not.toMatch(/sk-ant|sk_[a-z0-9]{8}/i);
+});
+
+test("trend radar: explains BYOK setup, uses the affiliate link and keeps research locked without a token", async ({ page }) => {
+  await page.goto("/trends");
+  await expect(page.getByRole("heading", { name: "Trend Radar", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Connect treg\.to/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Get a treg token/ })).toHaveAttribute("href", "https://go.treg.to/arda");
+  await expect(page.getByText(/affiliate link/).first()).toBeVisible();
+  await expect(page.getByLabel("Niche or topic")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Research trends/ })).toBeDisabled();
+  await expect(page.getByText(/No report yet/)).toBeVisible();
 });
 
 test("batch CSV preview shows per-row cost and refuses unsupported modes", async ({ page }) => {

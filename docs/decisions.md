@@ -81,6 +81,9 @@ Editorial approval comes before narration is generated, so script rows start imm
 ### Replaced an unknown dependency
 The shadcn generator for this Next version added an npm package named `cn` for the class-merging helper. A two-line local `cn` (clsx + tailwind-merge) replaces it; one fewer unaudited dependency.
 
+### Trend Radar is BYOK through treg.to, not a bundled data subscription
+Trend Radar needs live TikTok signals, but shipping a shared data-provider key in an open-source app would be leaked on day one and would make the maintainer pay for every user. Instead the user brings their own treg.to token (`TREG_TOKEN`): treg keeps upstream credentials server-side, routes to a working provider, and returns actual cost in `X-Treg-Cost-Micro`. Every call is sent with `X-Treg-Route-Max-Cost` so a bad route or a per-hit tool cannot overspend silently. The model is not asked to invent trends: it receives a compact summary of observed searches, hashtags, sounds and example videos, and every idea has to cite those signals. If the user has no treg account, the UI and docs point to the maintainer's affiliate signup link and label it as an affiliate link.
+
 ### Inter everywhere
 Per request, one typeface family: Inter for the interface, captions and title cards, bundled as local variable fonts (Latin and Latin-Extended, so Turkish İ ı ş ğ render correctly). JetBrains Mono for small metadata.
 

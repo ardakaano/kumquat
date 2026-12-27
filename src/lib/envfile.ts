@@ -3,7 +3,7 @@ import path from "node:path";
 import { parseEnv } from "node:util";
 import { ROOT_DIR } from "./paths";
 
-export const KEY_NAMES = ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"] as const;
+export const KEY_NAMES = ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY", "TREG_TOKEN"] as const;
 export type KeyName = (typeof KEY_NAMES)[number];
 
 export function envFilePath() {

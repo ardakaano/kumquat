@@ -55,8 +55,11 @@ Either open **Settings → API keys**, paste each key into its box, press **Save
 | `OPENROUTER_API_KEY` | writing models on OpenRouter: DeepSeek, MiniMax and any other OpenRouter model |
 | `FAL_KEY` | illustrations (fal.ai) |
 | `ELEVENLABS_API_KEY` | narration and transcription |
+| `TREG_TOKEN` | TikTok trend research in **Trend Radar** — **your own** treg.to token, not a provider key (treg injects provider credentials server-side) |
 
-Set the **writing provider** in **Settings → Models**: Anthropic (Claude) directly, or OpenRouter with a DeepSeek, MiniMax or custom model. Everything that writes — topic and document drafts, storyboard directions, web research, Polish copy / Fit to duration, translation and AI style drafts — uses the selected provider and model. DeepSeek and MiniMax presets ship with current OpenRouter prices; custom OpenRouter model IDs and prices can be edited in Settings.
+Set the **writing provider** in **Settings → Models**: Anthropic (Claude) directly, or OpenRouter with a DeepSeek, MiniMax or custom model. Everything that writes — topic and document drafts, storyboard directions, web research, Polish copy / Fit to duration, translation, AI style drafts and Trend Radar ideas — uses the selected provider and model. DeepSeek and MiniMax presets ship with current OpenRouter prices; custom OpenRouter model IDs and prices can be edited in Settings.
+
+**Trend Radar (BYOK).** New to treg? Create a token at [go.treg.to/arda](https://go.treg.to/arda) *(affiliate link)*, run `treg org agent-new kumquat`, and paste it as `TREG_TOKEN`. Calls are billed to your own treg balance (fractions of a cent per lookup, each capped), or to provider keys you connect in treg (TikHub, AnyAPI, ScrapeCreators) so they never touch the treg balance.
 
 Keys are read on the server only. They are written to `.env` (git-ignored, permissions `600`), never stored in the database, never logged, and never sent back to the browser. Model IDs, unit prices, spending ceilings and voice-model capabilities are editable in Settings, because providers rename models and change prices. `.env.example` lists the optional settings too.
 
@@ -66,6 +69,7 @@ Keys are read on the server only. They are written to `.env` (git-ignored, permi
 |---|---|
 | **Script to Video** | Paste a finished script. *Keep Original Script* is on by default: the spoken text is never rewritten. Kumquat only splits it into scenes and writes visual directions. Polish copy, Fit to duration and Preserve verbatim are separate actions that show a diff and are reversible. |
 | **Topic to Video** | The selected writing model (Claude, or DeepSeek / MiniMax / another OpenRouter model) drafts narration, optionally researching the web. Only sources actually found can be cited — Anthropic returns web-search citations, OpenRouter returns the web plugin's URL annotations; unverifiable claims are flagged for you to approve or edit. |
+| **Trend Radar** (BYOK) | Enter a niche and market. Kumquat fetches TikTok trending searches, trending hashtags for that country + industry, the viral sounds chart and (optionally) niche videos through **your own treg.to token**, then the selected writing model turns those signals into 5 grounded video ideas with hooks, outlines, styles and evidence. One click creates a Topic-to-Video draft from an idea. Each treg call is cost-capped and the actual spend is shown. |
 | **Document to Video** | `.md`, `.txt`, `.pdf`, `.docx` are parsed locally into an editable narration draft. Scanned PDFs are flagged (no OCR yet). |
 | **URL to Video** | Public articles, plus YouTube, Instagram Reels and TikTok links (via optional `yt-dlp`). Articles respect robots.txt; Kumquat never bypasses paywalls or logins and refuses private addresses. If fetching fails, paste the text. |
 | **Audio to Video** | Your `.mp3`/`.wav` is authoritative: ElevenLabs narration is never called, and the video is exactly as long as the audio. Paste or transcribe a transcript and correct it. |
@@ -127,5 +131,6 @@ Third-party notes:
 - **Remotion licence.** Kumquat renders with [Remotion](https://www.remotion.dev). Remotion is free for individuals and small teams but needs a paid company licence for larger for-profit companies; see [remotion.dev/license](https://www.remotion.dev/license). Kumquat's MIT licence does not replace that licence.
 - **Fonts.** Inter, JetBrains Mono and the seven caption fonts are bundled locally under the SIL Open Font License 1.1 so renders work offline. Copyright notices and full licence texts are in [public/fonts/LICENSES.md](public/fonts/LICENSES.md) and `public/fonts/licenses/`.
 - **Providers.** Claude (Anthropic), OpenRouter (including DeepSeek and MiniMax models), fal.ai and ElevenLabs are optional third-party services governed by their own terms and pricing. Kumquat is not affiliated with them. Provider logos in `public/logos/` are used only to identify the service a key belongs to.
+- **treg.to.** Trend Radar is optional and uses the user's own treg.to token; Kumquat holds no treg team token or provider key. The treg.to signup links in the app, README and docs are the maintainer's affiliate link (`https://go.treg.to/arda`).
 - **Brand assets.** Kumquat's logo, icon and favicon files live in `public/brand/` and `public/favicon*`.
 - **Privacy.** Uploaded documents are stored locally and are never served by the media route. Imported pages and provider responses are treated as untrusted input; secrets are redacted from errors.

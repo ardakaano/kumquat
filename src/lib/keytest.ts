@@ -33,6 +33,14 @@ export async function testKey(name: KeyName, settings: AppSettings, fetchImpl: t
       const model = settings.models.openRouterModel;
       return { ok: true, detail: `Key accepted${info?.label ? ` (${info.label})` : ""}.${credit} OpenRouter will use ${model} when OpenRouter is the selected writing provider.` };
     }
+    if (name === "TREG_TOKEN") {
+      const base = (process.env.TREG_BASE_URL ?? "https://treg.to").replace(/\/+$/, "");
+      const res = await fetchImpl(`${base}/auth/me`, { headers: { "X-Treg-Token": key, accept: "application/json" }, signal: timeout() });
+      if (res.status === 401 || res.status === 403) return { ok: false, detail: "treg rejected this token. Create a fresh agent token with `treg org agent-new kumquat` and paste it here." };
+      if (!res.ok) return { ok: false, detail: `treg answered ${res.status}. Try again in a moment.` };
+      const me = (await res.json().catch(() => null)) as { org?: string; role?: string } | null;
+      return { ok: true, detail: `treg token accepted${me?.org ? ` (team: ${me.org}${me.role ? `, role: ${me.role}` : ""})` : ""}. Trend research can use your treg balance or provider keys connected in treg.` };
+    }
     if (name === "ELEVENLABS_API_KEY") {
       const headers = { "xi-api-key": key };
       const models = await fetchImpl("https://api.elevenlabs.io/v1/models", { headers, signal: timeout() });

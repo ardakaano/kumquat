@@ -8,10 +8,10 @@ Last full run: 27 Dec 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chro
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **164 passed**, 10 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
-| Browser (`npm run test:e2e`, Chrome, 1280×800) | **12 passed** quick tests; with `E2E_GENERATE=1` **14 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
+| Unit + integration (`npm test`) | **177 passed**, 11 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Browser (`npm run test:e2e`, Chrome, 1280×800) | **13 passed** quick tests; with `E2E_GENERATE=1` **15 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
 | `npm run typecheck` | clean |
-| `npm run lint` | 0 errors, 28 warnings (see Known issues) |
+| `npm run lint` | 0 errors, 29 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
 | Demo video, English | `samples/demo-en.mp4`: 27.5 MB, 44.01 s, 1080×1920, 30 fps, H.264 High + AAC 48 kHz, 1320/1320 frames, 11/11 validation checks |
 | Demo video, Türkçe | `samples/demo-tr.mp4`: 35.9 MB, 40.92 s, 1227/1227 frames, 11/11 checks, İ ı ş ğ ç ü render correctly |
@@ -47,6 +47,7 @@ Demo render time: about 2 minutes on the development machine for 44 s of video (
 **Engineering**
 - Explicit state machine, derived step staleness, atomic job claim, resume on restart, cancellation with abort signals, bounded retries with backoff, spend ceiling checked before every provider call, provider-call cache.
 - Adapters: Anthropic and OpenRouter (DeepSeek, MiniMax, custom models; schema-validated structured output, web-search plugin research only cites returned URL annotations), fal.ai, ElevenLabs (TTS, alignment, Scribe transcription). Configurable model IDs, prices, voice-model capabilities; the writing provider is chosen in Settings.
+- Trend Radar (BYOK via treg.to): fetches TikTok trending searches, trending hashtags by market + industry, the viral sounds chart and an optional niche video search with the user's own `TREG_TOKEN`; every call is cost-capped, actual cost is read from `X-Treg-Cost-Micro`, failed sources become warnings, and the selected writing model turns the signals into grounded video ideas. Reports persist locally (`data/cache/trends-latest.json`). Tested against mocked HTTP; the underlying treg tools were called live during development.
 - ffprobe validation, two-pass loudness normalisation, music ducking, Desktop launcher.
 
 ## Real keys: what was checked without spending anything
@@ -89,7 +90,7 @@ The default is Recraft V4.1 Flash ($0.007 per image), chosen from a seven-model 
 
 ## Known issues and limits
 
-- 28 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
+- 29 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
 - A crash in the instant between a paid provider response and writing its file can lose that one response; the cache removes every other double-charge path.
 - Per-scene narration (the v3/v4 default here) is measured at scene level; word positions inside a scene are estimated and labelled as such.
 - Batch creation runs its rows inside one request, so a 100-row batch with URL/topic rows can take a while before the page redirects.

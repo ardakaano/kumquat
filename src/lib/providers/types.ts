@@ -1,4 +1,5 @@
 import type { BuiltinStyleId, Claim, Language, Motion, StyleId, WordTiming } from "@/shared/types";
+import type { TrendSignalSummary, VideoIdea } from "@/shared/trends";
 
 export class ProviderError extends Error {
   constructor(
@@ -91,6 +92,13 @@ export interface TranslateTextRequest {
   signal?: AbortSignal;
 }
 
+export interface TrendIdeasRequest {
+  language: Language;
+  signals: TrendSignalSummary;
+  count?: number;
+  signal?: AbortSignal;
+}
+
 export interface ScriptProvider {
   readonly id: string;
   readonly model: string;
@@ -101,6 +109,8 @@ export interface ScriptProvider {
   draftStyle?(req: StyleDraftRequest): Promise<{ style: StyleDraft; usage: Usage }>;
   /** Plain-text translation, used when an imported URL is in the other language. */
   translate?(req: TranslateTextRequest): Promise<{ text: string; usage: Usage }>;
+  /** Turns a Trend Radar signal summary into concrete short-video ideas. */
+  suggestTrendIdeas?(req: TrendIdeasRequest): Promise<{ ideas: VideoIdea[]; usage: Usage }>;
 }
 
 /* ------------------------------ ImageProvider ------------------------------ */
@@ -215,7 +225,7 @@ export interface TranscriptionProvider {
   transcribe(req: TranscribeRequest): Promise<TranscribeResult>;
 }
 
-export type KeyName = "ANTHROPIC_API_KEY" | "OPENROUTER_API_KEY" | "FAL_KEY" | "ELEVENLABS_API_KEY";
+export type KeyName = "ANTHROPIC_API_KEY" | "OPENROUTER_API_KEY" | "FAL_KEY" | "ELEVENLABS_API_KEY" | "TREG_TOKEN";
 
 export function keyPresent(name: KeyName): boolean {
   return Boolean(process.env[name]?.trim());
@@ -227,13 +237,14 @@ export function keyStatus() {
     openrouter: keyPresent("OPENROUTER_API_KEY"),
     fal: keyPresent("FAL_KEY"),
     elevenlabs: keyPresent("ELEVENLABS_API_KEY"),
+    treg: keyPresent("TREG_TOKEN"),
   };
 }
 
 /** Redacts anything resembling a credential from log/error text. */
 export function redact(text: string): string {
   let out = text;
-  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"] as const) {
+  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY", "TREG_TOKEN"] as const) {
     const v = process.env[name];
     if (v && v.length > 6) out = out.split(v).join("[redacted]");
   }

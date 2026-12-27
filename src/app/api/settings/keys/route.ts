@@ -9,6 +9,7 @@ const Body = z.object({
   OPENROUTER_API_KEY: z.string().max(500).nullable().optional(),
   FAL_KEY: z.string().max(500).nullable().optional(),
   ELEVENLABS_API_KEY: z.string().max(500).nullable().optional(),
+  TREG_TOKEN: z.string().max(500).nullable().optional(),
 });
 
 /** Write-only: key values are saved to .env and never returned, logged or stored in the database. */

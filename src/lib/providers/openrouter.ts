@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { MOTIONS, STYLE_IDS, TRANSITIONS, type Claim } from "@/shared/types";
+import { VideoIdeasResponseSchema, type VideoIdea } from "@/shared/trends";
 import { countWords } from "@/shared/script";
 import { errorFromStatus, networkError, withTimeout } from "./http";
 import { localDirections } from "./demo/script";
+import { trendIdeasSystemPrompt, trendIdeasUserPayload } from "./trend-prompt";
 import {
   ProviderError,
   type DirectScenesRequest,
@@ -14,6 +16,7 @@ import {
   type StyleDraft,
   type StyleDraftRequest,
   type TranslateTextRequest,
+  type TrendIdeasRequest,
   type Usage,
 } from "./types";
 
@@ -424,6 +427,23 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       });
       if (!value.script.trim()) throw new ProviderError("OpenRouter returned an empty rewrite.", "openrouter", "bad_request");
       return { script: value.script.trim(), usage };
+    } catch (e) {
+      throw toProviderError(e);
+    }
+  }
+
+  async suggestTrendIdeas(req: TrendIdeasRequest): Promise<{ ideas: VideoIdea[]; usage: Usage }> {
+    const count = req.count ?? 5;
+    try {
+      const { value, usage } = await this.completeJson({
+        system: trendIdeasSystemPrompt(req.language, count),
+        user: trendIdeasUserPayload(req.signals),
+        maxTokens: 4000,
+        schemaName: "video_ideas",
+        schema: VideoIdeasResponseSchema,
+        signal: req.signal,
+      });
+      return { ideas: value.ideas, usage };
     } catch (e) {
       throw toProviderError(e);
     }

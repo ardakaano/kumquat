@@ -2,9 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { MOTIONS, STYLE_IDS, TRANSITIONS, type Claim } from "@/shared/types";
+import { VideoIdeasResponseSchema } from "@/shared/trends";
 import { countWords } from "@/shared/script";
 import { errorFromStatus, networkError } from "./http";
 import { localDirections } from "./demo/script";
+import { trendIdeasSystemPrompt, trendIdeasUserPayload } from "./trend-prompt";
 import {
   ProviderError,
   redact,
@@ -14,6 +16,7 @@ import {
   type RewriteRequest,
   type SceneDirection,
   type ScriptProvider,
+  type TrendIdeasRequest,
   type Usage,
 } from "./types";
 
@@ -264,6 +267,28 @@ export class AnthropicScriptProvider implements ScriptProvider {
       const out = msg.parsed_output;
       if (!out?.script.trim()) throw new ProviderError("Claude returned an empty rewrite.", "anthropic", "bad_request");
       return { script: out.script.trim(), usage: this.usage(msg.usage) };
+    } catch (e) {
+      throw toProviderError(e);
+    }
+  }
+
+  /** Turns a Trend Radar signal summary into grounded video ideas (structured output). */
+  async suggestTrendIdeas(req: TrendIdeasRequest) {
+    const count = req.count ?? 5;
+    try {
+      const msg = await this.client().messages.parse(
+        {
+          model: this.model,
+          max_tokens: 4000,
+          system: trendIdeasSystemPrompt(req.language, count),
+          messages: [{ role: "user", content: trendIdeasUserPayload(req.signals) }],
+          output_config: { format: zodOutputFormat(VideoIdeasResponseSchema) },
+        },
+        { signal: req.signal },
+      );
+      const out = msg.parsed_output;
+      if (!out) throw new ProviderError("Claude returned no trend ideas.", "anthropic", "bad_request");
+      return { ideas: out.ideas, usage: this.usage(msg.usage) };
     } catch (e) {
       throw toProviderError(e);
     }

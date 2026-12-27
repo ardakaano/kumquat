@@ -32,6 +32,7 @@ Two local processes share one SQLite database and one data folder. Nothing else 
 | Imports | `src/lib/importers/` | `document` (md/txt/pdf/docx), `url` (SSRF-guarded, robots-aware). |
 | Service layer | `src/lib/projects.ts`, `src/lib/batch.ts` | Rules the UI relies on: locks, staleness, planning, generation start, scene operations. |
 | API | `src/app/api/**` | Thin route handlers over the service layer. Every handler goes through `handle()` which rejects non-localhost Host headers and maps errors to readable JSON. |
+| Trends | `src/lib/treg.ts`, `src/lib/trends.ts`, `src/shared/trends.ts` | BYOK Trend Radar: calls treg.to catalog tools with the user's `TREG_TOKEN` and per-call cost caps (`X-Treg-Route-Max-Cost`), parses TikTok search/hashtag/sound/video signals, asks the selected writing model for grounded ideas and stores the latest report. |
 | Video | `src/remotion/` | One composition, `Kumquat`, driven entirely by `RenderProps`. Used by the in-browser Player and by the headless render. |
 
 ## Data flow for one video
