@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, CircleAlert, Save } from "lucide-react";
+import { CheckCircle2, CircleAlert, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { api, useApi } from "@/components/common/api";
@@ -151,50 +153,141 @@ function KeyField({ name, set, usedFor, logo, onChanged }: { name: string; set: 
 
 export function SettingsView() {
   const { data, error, loading, refresh } = useApi<Payload>("/api/settings");
+  if (error) return <div className="p-8"><ErrorNote>Could not load settings: {error}</ErrorNote></div>;
+  if (loading || !data) return <div className="flex items-center gap-2 p-10 text-sm text-muted-foreground"><Spinner /> Loading settings…</div>;
+  return <SettingsForm data={data} refresh={refresh} />;
+}
+
+function SettingsForm({ data, refresh }: { data: Payload; refresh: () => Promise<void> }) {
   const { styles: styleList } = useStyles();
-  const [draft, setDraft] = useState<AppSettings | null>(null);
+  const router = useRouter();
+  const [draft, setDraft] = useState<AppSettings>(() => structuredClone(data.settings));
+  const [baseline, setBaseline] = useState<AppSettings>(() => structuredClone(data.settings));
   const [saving, setSaving] = useState(false);
   const [newModel, setNewModel] = useState("");
-
-  useEffect(() => {
-    if (data && !draft) setDraft(structuredClone(data.settings));
-  }, [data, draft]);
-
-  if (error) return <div className="p-8"><ErrorNote>Could not load settings: {error}</ErrorNote></div>;
-  if (loading || !draft || !data) return <div className="flex items-center gap-2 p-10 text-sm text-muted-foreground"><Spinner /> Loading settings…</div>;
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
 
   const set = <K extends keyof AppSettings>(k: K, patch: Partial<AppSettings[K]>) => setDraft({ ...draft, [k]: { ...(draft[k] as object), ...(patch as object) } } as AppSettings);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(data.settings);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(baseline);
   const invalid = [draft.prices.imageUsd, draft.prices.voicePer1kCharsUsd, draft.prices.claudeInputPerMTokUsd, draft.prices.claudeOutputPerMTokUsd, draft.prices.openRouterInputPerMTokUsd, draft.prices.openRouterOutputPerMTokUsd, draft.limits.maxSpendPerVideoUsd, draft.output.crf, draft.speaking.wpmEn, draft.speaking.wpmTr].some((n) => !Number.isFinite(n));
 
-  async function save() {
+  async function save(): Promise<boolean> {
+    if (saving) return false;
+    if (invalid) {
+      setSaveError("Some values are invalid. Fix them before saving.");
+      return false;
+    }
+    if (!dirty) return true;
     setSaving(true);
+    setSaveError(null);
     try {
-      await api("/api/settings", { method: "PUT", json: draft });
+      const res = await api<Payload>("/api/settings", { method: "PUT", json: draft });
+      const saved = structuredClone(res.settings);
+      setBaseline(saved);
+      setDraft(structuredClone(saved));
       toast.success("Settings saved");
-      setDraft(null);
       await refresh();
+      return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save settings");
+      const message = e instanceof Error ? e.message : "Could not save settings";
+      setSaveError(message);
+      toast.error(message);
+      return false;
     } finally {
       setSaving(false);
     }
   }
 
+  // Keep the keyboard shortcut pointing at the latest save closure without reading a ref during render.
+  useEffect(() => {
+    saveRef.current = save;
+  });
+
+  function discard() {
+    setDraft(structuredClone(baseline));
+    setSaveError(null);
+    toast.message("Changes discarded");
+  }
+
+  // Warn on reload / tab close while there are unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  // Intercept in-app link clicks (sidebar, footer links, …) and ask what to do with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.hasAttribute("download")) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return; // same page or hash
+      e.preventDefault();
+      e.stopPropagation();
+      setSaveError(null);
+      setPendingHref(`${url.pathname}${url.search}${url.hash}`);
+      setLeaveOpen(true);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [dirty]);
+
+  // ⌘S / Ctrl+S saves without scrolling back to the bar.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (dirty && !saving && !invalid) void saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dirty, saving, invalid]);
+
+  function closeLeave() {
+    setLeaveOpen(false);
+    setPendingHref(null);
+  }
+
+  async function saveAndLeave() {
+    const target = pendingHref;
+    const ok = await save();
+    if (!ok) return;
+    setLeaveOpen(false);
+    setPendingHref(null);
+    if (target) router.push(target);
+  }
+
+  function discardAndLeave() {
+    const target = pendingHref;
+    setDraft(structuredClone(baseline));
+    setSaveError(null);
+    setLeaveOpen(false);
+    setPendingHref(null);
+    if (target) router.push(target);
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-6 py-8 lg:px-10 lg:py-10">
+    <div className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-6 py-8 lg:px-10 lg:py-10">
       <PageHeader
         eyebrow="Configuration"
         title="Settings"
         description="Providers, voice, unit prices, spending limits and output. API keys are read from your .env file and are never stored in the app or shown here."
-        actions={
-          <Button onClick={save} disabled={!dirty || saving || invalid}>
-            <Save data-icon="inline-start" /> {saving ? "Saving…" : "Save changes"}
-          </Button>
-        }
       />
 
-      <div className="mt-8 space-y-6">
+      <div className="mt-8 flex-1 space-y-6">
         <Section title="API keys" description="Paste a key once and press Save. It is written to the .env file in the project folder (readable only by you), used immediately, and never shown again, stored in the database, logged or sent anywhere except the provider. You can also edit .env by hand.">
           <div className="grid gap-3 lg:grid-cols-2">
             <KeyField name="ANTHROPIC_API_KEY" logo="anthropic" set={data.keys.anthropic} usedFor="Writing: Claude models for scripts, storyboards, styles" onChanged={() => void refresh()} />
@@ -295,6 +388,59 @@ export function SettingsView() {
 
         <Note>Data folder: <span className="font-mono">./data</span> (database, projects, caches). It is git-ignored. Back it up like any project folder.</Note>
       </div>
+
+      <div className="sticky bottom-0 z-30 -mx-6 mt-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur lg:-mx-10 lg:px-10" role="region" aria-label="Save settings">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 text-[12.5px]" aria-live="polite">
+            {dirty ? (
+              <>
+                <span className="relative flex size-2 shrink-0" aria-hidden>
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-warning opacity-60" />
+                  <span className="relative inline-flex size-2 rounded-full bg-warning" />
+                </span>
+                <span className="font-medium text-foreground">{invalid ? "Unsaved changes — fix the invalid values before saving" : "Unsaved changes"}</span>
+                <span className="hidden text-muted-foreground md:inline">Leaving this page will ask whether to save or discard them.</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
+                <span className="text-muted-foreground">All settings saved</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {dirty ? (
+              <Button type="button" variant="ghost" size="sm" onClick={discard} disabled={saving}>
+                <RotateCcw className="size-3.5" data-icon="inline-start" /> Discard
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" onClick={() => void save()} disabled={!dirty || saving || invalid} className="min-w-[128px]" title="Save changes (⌘S / Ctrl+S)">
+              <Save data-icon="inline-start" /> {saving ? "Saving…" : "Save changes"}
+            </Button>
+          </div>
+        </div>
+        {saveError ? <p role="alert" className="mt-2 text-[11.5px] text-destructive">{saveError}</p> : null}
+      </div>
+
+      <Dialog open={leaveOpen} onOpenChange={(open) => { if (!open) closeLeave(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Save your changes?</DialogTitle>
+            <DialogDescription>
+              You have unsaved settings changes. If you leave now, they will be lost. Save them before continuing?
+            </DialogDescription>
+          </DialogHeader>
+          {invalid ? (
+            <ErrorNote>Some values are invalid, so saving is disabled. Stay and fix them, or discard your changes to leave.</ErrorNote>
+          ) : null}
+          {saveError ? <ErrorNote>{saveError}</ErrorNote> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={closeLeave} disabled={saving}>Stay on page</Button>
+            <Button type="button" variant="ghost" onClick={discardAndLeave} disabled={saving}>Discard changes</Button>
+            <Button type="button" onClick={() => void saveAndLeave()} disabled={saving || invalid}>{saving ? "Saving…" : "Save & leave"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

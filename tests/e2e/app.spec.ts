@@ -343,6 +343,59 @@ test("settings: keys are entered in masked fields and never shown back", async (
   expect(api).not.toMatch(/sk-ant|sk_[a-z0-9]{8}/i);
 });
 
+test("settings: sticky save bar and unsaved-changes dialog protect edits", async ({ page }) => {
+  await page.goto("/settings");
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(page.getByText("All settings saved")).toBeVisible();
+  await expect(save).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  // The save bar stays in the viewport even after scrolling to the bottom of the long form.
+  await page.getByLabel("Default captions").scrollIntoViewIfNeeded();
+  await expect(save).toBeVisible();
+  const box = await save.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThan(400);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(800);
+
+  await page.getByLabel("Max spend per video").fill("4");
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
+  await expect(save).toBeEnabled();
+
+  // Clicking a sidebar link must ask what happens to the draft.
+  await page.getByRole("link", { name: "Projects" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Save your changes?" })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  // Stay: dialog closes, draft stays dirty and we are still on Settings.
+  await page.getByRole("button", { name: "Stay on page" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
+
+  // Leave again and discard: navigation happens and the change was not saved.
+  await page.getByRole("link", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.goto("/settings");
+  await expect(page.getByLabel("Max spend per video")).toHaveValue("3");
+});
+
+test("settings: Save & leave persists the draft before navigating", async ({ page, request }) => {
+  const before = await (await request.get("/api/settings")).json();
+  await page.goto("/settings");
+  await page.getByLabel("Max spend per video").fill("4");
+  await page.getByRole("link", { name: "Templates" }).click();
+  await expect(page.getByRole("heading", { name: "Save your changes?" })).toBeVisible();
+  await page.getByRole("button", { name: "Save & leave" }).click();
+  await expect(page).toHaveURL(/\/templates$/);
+  const saved = await (await request.get("/api/settings")).json();
+  expect(saved.settings.limits.maxSpendPerVideoUsd).toBe(4);
+  // Restore the isolated test data for later tests.
+  await request.put("/api/settings", { data: before.settings });
+});
+
 test("trend radar: explains BYOK setup, uses the affiliate link and keeps research locked without a token", async ({ page }) => {
   await page.goto("/trends");
   await expect(page.getByRole("heading", { name: "Trend Radar", exact: true })).toBeVisible();
@@ -362,7 +415,8 @@ test("batch CSV preview shows per-row cost and refuses unsupported modes", async
     'title,mode,source_or_text,language,style,duration_seconds,demo\n"One",script,"In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe.",en,sketchy-halftone,30,false\nTwo,document,report.pdf,en,minimal-illustrated,45,false\n',
   );
   await expect(page.getByText(/Mode “document” needs a file upload/)).toBeVisible();
-  await expect(page.getByRole("cell", { name: "One", exact: true })).toBeVisible();
+  // The title cell may also carry a warning (for example "No voice" in a fresh data folder).
+  await expect(page.getByRole("cell", { name: /^One\b/ })).toBeVisible();
   await expect(page.getByText(/estimated, not billed/)).toBeVisible();
   // language and voice are confirmed per group; Start stays locked until they are
   await expect(page.getByRole("region", { name: "Confirm languages and voices" })).toBeVisible();
