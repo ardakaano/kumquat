@@ -1,4 +1,4 @@
-import type { Claim, Language, StyleId, WordTiming } from "@/shared/types";
+import type { BuiltinStyleId, Claim, Language, Motion, StyleId, WordTiming } from "@/shared/types";
 
 export class ProviderError extends Error {
   constructor(
@@ -67,12 +67,40 @@ export interface RewriteRequest {
   signal?: AbortSignal;
 }
 
+export interface StyleDraftRequest {
+  name: string;
+  description: string;
+  builtIns: { id: string; name: string; tagline: string }[];
+  signal?: AbortSignal;
+}
+
+export interface StyleDraft {
+  name: string;
+  tagline: string;
+  prompt: string;
+  negative: string;
+  basedOn: BuiltinStyleId;
+  palette: { paper: string; ink: string; accent: string; accent2: string; muted: string };
+  caption: { style: "phrase" | "word" | "classic"; uppercase: boolean; color: string; highlight: string; plate: string };
+  motion: Motion[];
+}
+
+export interface TranslateTextRequest {
+  text: string;
+  target: Language;
+  signal?: AbortSignal;
+}
+
 export interface ScriptProvider {
   readonly id: string;
   readonly model: string;
   directScenes(req: DirectScenesRequest): Promise<{ directions: SceneDirection[]; usage: Usage }>;
   draft(req: DraftRequest): Promise<DraftResult>;
   rewrite(req: RewriteRequest): Promise<{ script: string; usage: Usage }>;
+  /** Paid style drafting from plain words. Implemented by every hosted writing provider. */
+  draftStyle?(req: StyleDraftRequest): Promise<{ style: StyleDraft; usage: Usage }>;
+  /** Plain-text translation, used when an imported URL is in the other language. */
+  translate?(req: TranslateTextRequest): Promise<{ text: string; usage: Usage }>;
 }
 
 /* ------------------------------ ImageProvider ------------------------------ */
@@ -187,7 +215,7 @@ export interface TranscriptionProvider {
   transcribe(req: TranscribeRequest): Promise<TranscribeResult>;
 }
 
-export type KeyName = "ANTHROPIC_API_KEY" | "FAL_KEY" | "ELEVENLABS_API_KEY";
+export type KeyName = "ANTHROPIC_API_KEY" | "OPENROUTER_API_KEY" | "FAL_KEY" | "ELEVENLABS_API_KEY";
 
 export function keyPresent(name: KeyName): boolean {
   return Boolean(process.env[name]?.trim());
@@ -196,6 +224,7 @@ export function keyPresent(name: KeyName): boolean {
 export function keyStatus() {
   return {
     anthropic: keyPresent("ANTHROPIC_API_KEY"),
+    openrouter: keyPresent("OPENROUTER_API_KEY"),
     fal: keyPresent("FAL_KEY"),
     elevenlabs: keyPresent("ELEVENLABS_API_KEY"),
   };
@@ -204,12 +233,14 @@ export function keyStatus() {
 /** Redacts anything resembling a credential from log/error text. */
 export function redact(text: string): string {
   let out = text;
-  for (const name of ["ANTHROPIC_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"] as const) {
+  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"] as const) {
     const v = process.env[name];
     if (v && v.length > 6) out = out.split(v).join("[redacted]");
   }
   return out
     .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/sk-or-v1-[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/sk-or-[A-Za-z0-9_-]+/g, "[redacted]")
     .replace(/(xi-api-key|authorization|x-api-key)["']?\s*[:=]\s*["']?[^\s"',}]+/gi, "$1: [redacted]")
     .replace(/Key\s+[A-Za-z0-9:_-]{16,}/g, "Key [redacted]");
 }

@@ -4,9 +4,11 @@ import { AnthropicScriptProvider } from "@/lib/providers/anthropic";
 import { ElevenLabsVoiceProvider, wordsFromAlignment } from "@/lib/providers/elevenlabs";
 import { FalImageProvider, shapeInput } from "@/lib/providers/falai";
 import { errorFromStatus } from "@/lib/providers/http";
-import { ProviderError, redact } from "@/lib/providers/types";
-import { getImageProvider, getScriptProvider, getVoiceProvider } from "@/lib/providers/registry";
-import { DEFAULT_SETTINGS } from "@/shared/types";
+import { OpenRouterScriptProvider, parseJsonLoose } from "@/lib/providers/openrouter";
+import { ProviderError, keyStatus, redact } from "@/lib/providers/types";
+import { getImageProvider, getScriptProvider, getVoiceProvider, hasScriptKey } from "@/lib/providers/registry";
+import { activeScriptModel, formatPerMTok, openRouterModelPreset, scriptTokenCostUsd } from "@/shared/llm-models";
+import { DEFAULT_SETTINGS, type AppSettings } from "@/shared/types";
 
 const alignmentFor = (text: string) => ({
   characters: [...text],
@@ -19,6 +21,7 @@ afterEach(() => {
   delete process.env.ELEVENLABS_API_KEY;
   delete process.env.FAL_KEY;
   delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
 });
 
 describe("error mapping", () => {
@@ -38,7 +41,10 @@ describe("error mapping", () => {
   });
   it("redacts keys from messages", () => {
     process.env.FAL_KEY = "abcdef0123456789abcdef";
-    expect(redact("failed with abcdef0123456789abcdef and xi-api-key: zzzzzzzz1234 and sk-ant-api03-ABCDEF")).not.toMatch(/abcdef0123|zzzzzzzz|sk-ant/);
+    process.env.OPENROUTER_API_KEY = "sk-or-v1-abcdef0123456789abcdef0123456789";
+    expect(redact("failed with abcdef0123456789abcdef and xi-api-key: zzzzzzzz1234 and sk-ant-api03-ABCDEF and sk-or-v1-abcdef0123456789abcdef0123456789")).not.toMatch(/abcdef0123|zzzzzzzz|sk-ant|sk-or/);
+    process.env.OPENROUTER_API_KEY = "short-but-real-secret-value";
+    expect(redact("echo short-but-real-secret-value and sk-or-v1-LEAKEDKEY1234567890")).not.toMatch(/short-but-real|LEAKEDKEY/);
   });
 });
 
@@ -231,6 +237,195 @@ describe("Anthropic adapter", () => {
   it("requires a key when no client is injected", async () => {
     const p = new AnthropicScriptProvider({ model: "m" });
     await expect(p.rewrite({ script: "a", language: "en", mode: "polish" })).rejects.toMatchObject({ kind: "auth" });
+  });
+});
+
+describe("OpenRouter adapter", () => {
+  const scenes = [
+    { index: 0, text: "In the 1450s a goldsmith built a machine." },
+    { index: 1, text: "Books became cheap." },
+  ];
+  const chat = (content: string, usage = { prompt_tokens: 10, completion_tokens: 5 }, annotations?: unknown[]) =>
+    new Response(JSON.stringify({ choices: [{ message: { content, ...(annotations ? { annotations } : {}) } }], usage }), { status: 200, headers: { "content-type": "application/json" } });
+  const KEY = "sk-or-v1-test-secret-1234567890";
+
+  it("parses loose JSON wrapped in code fences or surrounded by prose", () => {
+    expect(parseJsonLoose('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(parseJsonLoose('Here you go: {"a":{"b":2}} thanks')).toEqual({ a: { b: 2 } });
+  });
+
+  it("directs scenes through chat/completions with a JSON schema, no token leak, and local fallback for skipped scenes", async () => {
+    const calls: { url: string; init: RequestInit; body: Record<string, unknown> }[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      calls.push({ url: String(url), init: init ?? {}, body });
+      return chat(JSON.stringify({ scenes: [{ index: 0, visualPrompt: "A goldsmith works an iron press in candlelight", motion: "zoom-in", transition: "wipe" }] }), { prompt_tokens: 120, completion_tokens: 60 });
+    }) as unknown as typeof fetch;
+    const p = new OpenRouterScriptProvider({ model: "deepseek/deepseek-v4.1-flash-1214", apiKey: KEY, fetchImpl });
+    const { directions, usage } = await p.directScenes({ script: "x", scenes, language: "en", styleId: "sketchy-halftone", title: "T" });
+
+    expect(calls[0].url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    const headers = calls[0].init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(headers["X-Title"]).toBe("Kumquat");
+    expect(calls[0].body.model).toBe("deepseek/deepseek-v4.1-flash-1214");
+    expect(calls[0].body.usage).toEqual({ include: true });
+    const format = calls[0].body.response_format as { type: string; json_schema: { name: string; strict: boolean; schema: Record<string, unknown> } };
+    expect(format.type).toBe("json_schema");
+    expect(format.json_schema).toMatchObject({ name: "scene_directions", strict: true });
+    expect(format.json_schema.schema.additionalProperties).toBe(false);
+    expect(format.json_schema.schema.$schema).toBeUndefined();
+
+    expect(directions[0].visualPrompt).toContain("goldsmith");
+    expect(directions[0].transition).toBe("cut");
+    expect(directions[1].visualPrompt.length).toBeGreaterThan(10);
+    expect(usage).toEqual({ inputTokens: 120, outputTokens: 60 });
+  });
+
+  it("falls back to schema-in-prompt when an endpoint rejects response_format, and accepts fenced JSON", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    let n = 0;
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      bodies.push(body);
+      n++;
+      if (n === 1) return new Response(JSON.stringify({ error: { message: "response_format json_schema is not supported by this endpoint" } }), { status: 400 });
+      return chat('```json\n{"script":"Polished words."}\n```');
+    }) as unknown as typeof fetch;
+    const p = new OpenRouterScriptProvider({ model: "minimax/minimax-m3.1-flash", apiKey: KEY, fetchImpl });
+    const out = await p.rewrite({ script: "Words.", language: "en", mode: "polish" });
+    expect(out.script).toBe("Polished words.");
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0].response_format).toBeTruthy();
+    expect(bodies[1].response_format).toBeUndefined();
+    expect((bodies[1].messages as { content: string }[])[0].content).toContain("JSON schema");
+  });
+
+  it("uses the web plugin for research and only verifies claims whose URL was actually returned", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      calls.push(body);
+      if (Array.isArray(body.plugins)) {
+        return chat(
+          "Gutenberg built a press in Mainz.",
+          { prompt_tokens: 100, completion_tokens: 20 },
+          [{ type: "url_citation", url_citation: { url: "https://real.example/article#top", title: "Real" } }],
+        );
+      }
+      return chat(
+        JSON.stringify({
+          title: "Gutenberg",
+          script: "A goldsmith built a press.",
+          summary: "s",
+          claims: [
+            { text: "Real claim", sourceUrl: "https://real.example/article#top", sourceTitle: "Real" },
+            { text: "Invented claim", sourceUrl: "https://made-up.example/x", sourceTitle: "Fake" },
+            { text: "No source", sourceUrl: null, sourceTitle: null },
+          ],
+        }),
+        { prompt_tokens: 30, completion_tokens: 40 },
+      );
+    }) as unknown as typeof fetch;
+    const p = new OpenRouterScriptProvider({ model: "minimax/minimax-m4", apiKey: KEY, fetchImpl });
+    const out = await p.draft({ kind: "topic", language: "en", targetWords: 100, topic: "Gutenberg", research: true });
+
+    expect(calls[0].plugins).toEqual([{ id: "web", max_results: 5 }]);
+    expect(String((calls[1].messages as { content: string }[])[1].content)).toContain("https://real.example/article");
+    expect(out.claims.map((c) => [c.text, c.verified])).toEqual([["Real claim", true], ["Invented claim", false], ["No source", false]]);
+    expect(out.claims[1].sourceUrl).toBeNull();
+    expect(out.usage).toEqual({ inputTokens: 130, outputTokens: 60 });
+  });
+
+  it("without research every claim is unverified, even when the model invents a URL", async () => {
+    const fetchImpl = vi.fn(async () =>
+      chat(JSON.stringify({ title: "T", script: "Body.", summary: "", claims: [{ text: "c", sourceUrl: "https://x.example", sourceTitle: "x" }] })),
+    ) as unknown as typeof fetch;
+    const p = new OpenRouterScriptProvider({ model: "deepseek/deepseek-v3.2", apiKey: KEY, fetchImpl });
+    const out = await p.draft({ kind: "topic", language: "tr", targetWords: 80, topic: "Konu" });
+    expect(out.claims[0].verified).toBe(false);
+    expect(out.claims[0].sourceUrl).toBeNull();
+  });
+
+  it("drafts a style with a bounded call and translates as plain text", async () => {
+    const style = { name: "Minyatür", tagline: "Flat Ottoman miniature.", prompt: "ottoman miniature painting, flat perspective, gold leaf", negative: "text, watermark, lettering, photo", basedOn: "vintage-engraving", palette: { paper: "#F1E6CC", ink: "#2A1E14", accent: "#B0302A", accent2: "#1F2D5A", muted: "#9C8A6A" }, caption: { style: "classic", uppercase: false, color: "#F1E6CC", highlight: "#D4A84A", plate: "#2A1E14" }, motion: ["zoom-in"] };
+    let firstBody: Record<string, unknown> = {};
+    let n = 0;
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      n++;
+      if (n === 1) {
+        firstBody = body;
+        return chat(JSON.stringify(style), { prompt_tokens: 900, completion_tokens: 400 });
+      }
+      return chat("Merhaba dünya.");
+    }) as unknown as typeof fetch;
+    const p = new OpenRouterScriptProvider({ model: "deepseek/deepseek-v4.1-flash-1214", apiKey: KEY, fetchImpl });
+    const out = await p.draftStyle({ name: "Minyatür", description: "Osmanlı minyatürü, altın varak", builtIns: [{ id: "vintage-engraving", name: "Vintage Engraving", tagline: "x" }] });
+    expect(out.style.prompt).toMatch(/ottoman miniature/);
+    expect(out.usage).toEqual({ inputTokens: 900, outputTokens: 400 });
+    expect(firstBody.max_tokens).toBeLessThanOrEqual(1200);
+    expect(String((firstBody.messages as { content: string }[])[0].content)).toMatch(/No subject matter/);
+    expect(String((firstBody.messages as { content: string }[])[1].content)).toContain("altın varak");
+
+    const translated = await p.translate({ text: "Hello world.", target: "tr" });
+    expect(translated.text).toBe("Merhaba dünya.");
+  });
+
+  it("requires a key and maps HTTP failures to provider errors without echoing the key", async () => {
+    const noKey = new OpenRouterScriptProvider({ model: "deepseek/deepseek-v4.1-flash-1214" });
+    await expect(noKey.rewrite({ script: "a", language: "en", mode: "polish" })).rejects.toMatchObject({ kind: "auth" });
+
+    process.env.OPENROUTER_API_KEY = KEY;
+    const unauthorized = new OpenRouterScriptProvider({
+      model: "deepseek/deepseek-v4.1-flash-1214",
+      fetchImpl: (async () => new Response(JSON.stringify({ error: { message: `Invalid key ${KEY}` } }), { status: 401 })) as unknown as typeof fetch,
+    });
+    await expect(unauthorized.rewrite({ script: "a", language: "en", mode: "polish" })).rejects.toMatchObject({ kind: "auth", message: expect.not.stringContaining(KEY) });
+    const limited = new OpenRouterScriptProvider({
+      model: "deepseek/deepseek-v4.1-flash-1214",
+      apiKey: KEY,
+      fetchImpl: (async () => new Response("rate limited", { status: 429 })) as unknown as typeof fetch,
+    });
+    await expect(limited.rewrite({ script: "a", language: "en", mode: "polish" })).rejects.toMatchObject({ kind: "rate_limit", retryable: true });
+  });
+
+  it("maps DeepSeek and MiniMax models to their prices and picks the selected provider in the registry", () => {
+    const settings: AppSettings = { ...DEFAULT_SETTINGS, models: { ...DEFAULT_SETTINGS.models, scriptProvider: "openrouter", openRouterModel: "minimax/minimax-m3.1-flash" }, prices: { ...DEFAULT_SETTINGS.prices, openRouterInputPerMTokUsd: 0.075, openRouterOutputPerMTokUsd: 0.3 } };
+    const choice = activeScriptModel(settings);
+    expect(choice).toMatchObject({ provider: "openrouter", vendor: "minimax", vendorLabel: "MiniMax", label: "MiniMax M3.1 Flash", inputPerMTokUsd: 0.075, outputPerMTokUsd: 0.3, keyName: "OPENROUTER_API_KEY" });
+    expect(scriptTokenCostUsd({ inputTokens: 1_000_000, outputTokens: 1_000_000 }, settings)).toBeCloseTo(0.375, 9);
+    expect(formatPerMTok(0.02)).toBe("$0.020");
+    expect(openRouterModelPreset("deepseek/deepseek-v4.1-flash-1214")).toMatchObject({ vendor: "deepseek", tier: "cheap", inputPerMTokUsd: 0.02, outputPerMTokUsd: 0.1 });
+
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    expect(hasScriptKey(settings)).toBe(false);
+    expect(() => getScriptProvider({ demo: false, settings, requireReal: true })).toThrow(/OPENROUTER_API_KEY/);
+    process.env.OPENROUTER_API_KEY = KEY;
+    expect(hasScriptKey(settings)).toBe(true);
+    expect(getScriptProvider({ demo: false, settings }).id).toBe("openrouter");
+    expect(getScriptProvider({ demo: true, settings }).id).toBe("local");
+    expect(keyStatus().openrouter).toBe(true);
+  });
+});
+
+describe("OpenRouter key test", () => {
+  it("checks the free /key endpoint, reports credit, and maps 401", async () => {
+    process.env.OPENROUTER_API_KEY = "sk-or-v1-test-key-1234567890";
+    const { testKey } = await import("@/lib/keytest");
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toBe("https://openrouter.ai/api/v1/key");
+      expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer sk-or-v1-test-key-1234567890");
+      return new Response(JSON.stringify({ data: { label: "test key", limit: 10, usage: 1.5 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const good = await testKey("OPENROUTER_API_KEY", DEFAULT_SETTINGS, fetchImpl);
+    expect(good.ok).toBe(true);
+    expect(good.detail).toMatch(/test key/);
+    expect(good.detail).toMatch(/\$1\.50 of \$10\.00/);
+    const bad = await testKey("OPENROUTER_API_KEY", DEFAULT_SETTINGS, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch);
+    expect(bad.ok).toBe(false);
+    expect(bad.detail).toMatch(/rejected/);
   });
 });
 

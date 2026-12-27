@@ -1,6 +1,7 @@
 import { countWords, spokenText } from "./script";
 import { imageHashFor } from "./render";
 import { imageCostPerImageUsd, imageModelFor } from "./image-models";
+import { activeScriptModel } from "./llm-models";
 import type { AppSettings, CostLine, CostSummary, Project, Scene } from "./types";
 
 const round = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
@@ -86,12 +87,13 @@ export function estimateCost(args: {
     const words = countWords(project.scriptText);
     const inTok = words * 1.8 + 900;
     const outTok = scenes.length * 110 + 300;
+    const script = activeScriptModel(settings);
     add({
       id: "claude",
-      label: `Storyboard direction · ${settings.models.script}`,
+      label: `Storyboard direction · ${script.provider === "openrouter" ? `${script.label} (OpenRouter)` : settings.models.script}`,
       units: round((inTok + outTok) / 1e6, 4),
       unit: "Mtok",
-      unitPriceUsd: round((inTok * p.claudeInputPerMTokUsd + outTok * p.claudeOutputPerMTokUsd) / (inTok + outTok), 4),
+      unitPriceUsd: round((inTok * script.inputPerMTokUsd + outTok * script.outputPerMTokUsd) / (inTok + outTok), 4),
     });
   }
 

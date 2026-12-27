@@ -128,7 +128,7 @@ export function normalizeStyleInput(
   const base = STYLE_PRESETS[basedOn];
   const negative = v.negative?.trim() || base.negativePrompt;
   if (!/\btext\b|lettering|watermark/i.test(negative)) warnings.push("The avoid list does not mention text or watermarks; image models often add lettering unless told not to.");
-  if (detectLanguage(v.prompt).lang === "tr") warnings.push("The prompt looks Turkish. Image models follow English prompts best; “Improve with Claude” can translate it.");
+  if (detectLanguage(v.prompt).lang === "tr") warnings.push("The prompt looks Turkish. Image models follow English prompts best; the AI improve action can translate it.");
 
   const now = opts.now ?? Date.now();
   const preset: StylePreset = {

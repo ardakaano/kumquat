@@ -16,7 +16,7 @@ import { styleToJson } from "@/shared/style-input";
 import { textCaseOf, unregisterStyle } from "@/shared/styles";
 
 const PROMPTS = ["a printer in a workshop with a heavy wooden press and stacks of books", "ships in a harbor at dawn", "a city skyline"];
-const SOURCE: Record<string, string> = { text: "from your words", ai: "drafted with Claude", json: "imported JSON", duplicate: "copied", image: "from an image" };
+const SOURCE: Record<string, string> = { text: "from your words", ai: "drafted with AI", json: "imported JSON", duplicate: "copied", image: "from an image" };
 
 export function downloadJson(fileName: string, data: unknown) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -196,7 +196,7 @@ export function StylesView() {
         {loading ? <div className="flex items-center gap-2 text-[13px] text-muted-foreground"><Spinner /> Loading…</div> : null}
         {!loading && !custom.length ? (
           <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
-            <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">No styles of your own yet. Describe one in a sentence (free), let Claude turn your words into a full style, paste JSON, or start from one of the built-in styles below.</p>
+            <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">No styles of your own yet. Describe one in a sentence (free), let the writing model turn your words into a full style, paste JSON, or start from one of the built-in styles below.</p>
             <Link href="/styles/new" className={buttonVariants({ variant: "secondary" })}><Plus data-icon="inline-start" /> New style</Link>
           </div>
         ) : null}

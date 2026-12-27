@@ -134,7 +134,7 @@ export function StyleEditor({ id }: { id?: string }) {
     toast.success("Your words are now the style. Adjust anything below.");
   }
 
-  async function improveWithClaude() {
+  async function improveWithAi() {
     setBusy("ai");
     setError(null);
     try {
@@ -142,7 +142,7 @@ export function StyleEditor({ id }: { id?: string }) {
       setInput(r.input);
       setSource("ai");
       setTouched(true);
-      toast.success(`Claude drafted the style (about $${r.costUsd.toFixed(3)}). Review it below.`);
+      toast.success(`${ai?.provider ?? "The writing model"} drafted the style (about $${r.costUsd.toFixed(3)}). Review it below.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -250,10 +250,10 @@ export function StyleEditor({ id }: { id?: string }) {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={useWords} disabled={desc.trim().length < 10}><Wand2 data-icon="inline-start" /> Use my words · free</Button>
-                <Button variant="secondary" onClick={improveWithClaude} disabled={desc.trim().length < 10 || busy === "ai" || !ai?.available} title={ai?.available ? undefined : "Needs ANTHROPIC_API_KEY"}>
-                  {busy === "ai" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Sparkles data-icon="inline-start" />} Improve with Claude · ≈ ${ai ? ai.estimateUsd.toFixed(3) : "0.01"}
+                <Button variant="secondary" onClick={improveWithAi} disabled={desc.trim().length < 10 || busy === "ai" || !ai?.available} title={ai?.available ? undefined : "Needs the selected writing provider's API key in Settings"}>
+                  {busy === "ai" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Sparkles data-icon="inline-start" />} Improve with {ai?.provider ?? "AI"} · ≈ ${ai ? ai.estimateUsd.toFixed(3) : "0.01"}
                 </Button>
-                <span className="text-[11.5px] text-muted-foreground">{ai?.available ? "Claude writes an English prompt, an avoid list and a palette from your words. One small paid call, only when you click." : "Add ANTHROPIC_API_KEY in Settings to let Claude expand your words."}</span>
+                <span className="text-[11.5px] text-muted-foreground">{ai?.available ? `${ai.provider ?? "The writing model"} writes an English prompt, an avoid list and a palette from your words. One small paid call, only when you click.` : "Add a writing provider key (Anthropic or OpenRouter) in Settings to expand your words with AI."}</span>
               </div>
             </div>
           ) : start === "json" ? (

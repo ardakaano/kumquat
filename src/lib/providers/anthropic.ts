@@ -269,6 +269,26 @@ export class AnthropicScriptProvider implements ScriptProvider {
     }
   }
 
+  /** Plain-text translation for imported articles; one call per chunk. */
+  async translate(req: { text: string; target: "tr" | "en"; signal?: AbortSignal }) {
+    const system = `Translate the following text to ${LANG_NAME[req.target]}. Preserve meaning, tone and paragraph structure. Return only the translated text, no explanations.`;
+    try {
+      const msg = await this.client().messages.create(
+        { model: this.model, max_tokens: 4096, system, messages: [{ role: "user", content: req.text }] },
+        { signal: req.signal },
+      );
+      const text = msg.content
+        .filter((b) => b.type === "text")
+        .map((b) => (b.type === "text" ? b.text : ""))
+        .join("")
+        .trim();
+      if (!text) throw new ProviderError("Claude returned an empty translation.", "anthropic", "bad_request");
+      return { text, usage: this.usage(msg.usage) };
+    } catch (e) {
+      throw toProviderError(e);
+    }
+  }
+
   /** A complete visual style from a plain description (any language). Small and bounded: max 1200 output tokens. */
   async draftStyle(req: { name: string; description: string; builtIns: { id: string; name: string; tagline: string }[]; signal?: AbortSignal }) {
     const system = [

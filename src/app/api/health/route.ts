@@ -34,7 +34,7 @@ export const GET = handle(async () => {
     ffprobe: t.ffprobe,
     keys,
     anyKey: Object.values(keys).some(Boolean),
-    allKeys: Object.values(keys).every(Boolean),
+    allKeys: keys.fal && keys.elevenlabs && (keys.anthropic || keys.openrouter),
     worker: { alive: Boolean(w?.alive), running: w?.running ?? 0, pid: w?.pid ?? null },
     dataDir: DATA_DIR,
   });

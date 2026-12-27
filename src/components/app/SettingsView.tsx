@@ -10,10 +10,12 @@ import { api, useApi } from "@/components/common/api";
 import { ErrorNote, Field, NativeSelect, Note, PageHeader, Spinner } from "@/components/common/ui";
 import { CAPTION_STYLES, FORMATS, LANGUAGES, type AppSettings } from "@/shared/types";
 import { useStyles } from "@/components/common/styles";
+import { ProviderLogo } from "@/components/common/ProviderLogo";
+import { WritingModelField } from "@/components/app/WritingModelField";
 
 interface Payload {
   settings: AppSettings;
-  keys: { anthropic: boolean; fal: boolean; elevenlabs: boolean };
+  keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean };
 }
 
 interface ModelRow { id: string; label: string; tier: string; unit: string; note: string; perImageUsd: number; live: boolean }
@@ -66,7 +68,7 @@ function Num({ id, value, onChange, step = 1, min, max, suffix }: { id: string; 
   );
 }
 
-function KeyField({ name, set, usedFor, onChanged }: { name: string; set: boolean; usedFor: string; onChanged: () => void }) {
+function KeyField({ name, set, usedFor, logo, onChanged }: { name: string; set: boolean; usedFor: string; logo: string; onChanged: () => void }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -99,9 +101,14 @@ function KeyField({ name, set, usedFor, onChanged }: { name: string; set: boolea
   return (
     <div className="rounded-xl border border-border bg-background px-4 py-3">
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-[12.5px]">{name}</div>
-          <div className="text-[11.5px] text-muted-foreground">{usedFor}</div>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-background">
+            <ProviderLogo name={logo} className={logo === "fal" ? "h-3.5" : "size-4.5"} />
+          </span>
+          <div className="min-w-0">
+            <div className="font-mono text-[12.5px]">{name}</div>
+            <div className="text-[11.5px] text-muted-foreground">{usedFor}</div>
+          </div>
         </div>
         {set ? (
           <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-success"><CheckCircle2 className="size-4" /> Set</span>
@@ -158,7 +165,7 @@ export function SettingsView() {
 
   const set = <K extends keyof AppSettings>(k: K, patch: Partial<AppSettings[K]>) => setDraft({ ...draft, [k]: { ...(draft[k] as object), ...(patch as object) } } as AppSettings);
   const dirty = JSON.stringify(draft) !== JSON.stringify(data.settings);
-  const invalid = [draft.prices.imageUsd, draft.prices.voicePer1kCharsUsd, draft.limits.maxSpendPerVideoUsd, draft.output.crf, draft.speaking.wpmEn, draft.speaking.wpmTr].some((n) => !Number.isFinite(n));
+  const invalid = [draft.prices.imageUsd, draft.prices.voicePer1kCharsUsd, draft.prices.claudeInputPerMTokUsd, draft.prices.claudeOutputPerMTokUsd, draft.prices.openRouterInputPerMTokUsd, draft.prices.openRouterOutputPerMTokUsd, draft.limits.maxSpendPerVideoUsd, draft.output.crf, draft.speaking.wpmEn, draft.speaking.wpmTr].some((n) => !Number.isFinite(n));
 
   async function save() {
     setSaving(true);
@@ -189,17 +196,18 @@ export function SettingsView() {
 
       <div className="mt-8 space-y-6">
         <Section title="API keys" description="Paste a key once and press Save. It is written to the .env file in the project folder (readable only by you), used immediately, and never shown again, stored in the database, logged or sent anywhere except the provider. You can also edit .env by hand.">
-          <div className="grid gap-3 lg:grid-cols-3">
-            <KeyField name="ANTHROPIC_API_KEY" set={data.keys.anthropic} usedFor="Scripts, storyboards, research (Claude)" onChanged={() => void refresh()} />
-            <KeyField name="FAL_KEY" set={data.keys.fal} usedFor="Illustrations (fal.ai)" onChanged={() => void refresh()} />
-            <KeyField name="ELEVENLABS_API_KEY" set={data.keys.elevenlabs} usedFor="Narration and transcription (ElevenLabs)" onChanged={() => void refresh()} />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <KeyField name="ANTHROPIC_API_KEY" logo="anthropic" set={data.keys.anthropic} usedFor="Writing: Claude models for scripts, storyboards, styles" onChanged={() => void refresh()} />
+            <KeyField name="OPENROUTER_API_KEY" logo="openrouter" set={data.keys.openrouter} usedFor="Writing: DeepSeek, MiniMax and other OpenRouter models" onChanged={() => void refresh()} />
+            <KeyField name="FAL_KEY" logo="fal" set={data.keys.fal} usedFor="Illustrations (fal.ai)" onChanged={() => void refresh()} />
+            <KeyField name="ELEVENLABS_API_KEY" logo="elevenlabs" set={data.keys.elevenlabs} usedFor="Narration and transcription (ElevenLabs)" onChanged={() => void refresh()} />
           </div>
           <p className="mt-3 text-[11.5px] text-muted-foreground">With no keys you can still make complete videos in DEMO mode. Before any paid generation you will see an estimate and set a maximum spend.</p>
         </Section>
 
-        <Section title="Models" description="Model IDs are configurable because providers rename and retire models.">
+        <Section title="Models" description="Model IDs are configurable because providers rename and retire models. The writing model is used for narration drafts, storyboards, research, Polish copy, Fit to duration, translation and AI style drafts.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Script model (Anthropic)" htmlFor="m-script"><Input id="m-script" value={draft.models.script} onChange={(e) => set("models", { script: e.target.value })} className="h-9 font-mono text-[12.5px]" /></Field>
+            <WritingModelField draft={draft} setDraft={setDraft} />
             <ImageModelField draft={draft} setDraft={setDraft} />
             <Field label="Image-to-video model (fal.ai)" htmlFor="m-i2v" hint="Reserved. Not active in this version: every scene uses free 2.5D pan and zoom motion."><Input id="m-i2v" value={draft.models.imageToVideo} disabled className="h-9 font-mono text-[12.5px]" /></Field>
             <Field label="Transcription model (ElevenLabs)" htmlFor="m-stt"><Input id="m-stt" value={draft.models.transcription} onChange={(e) => set("models", { transcription: e.target.value })} className="h-9 font-mono text-[12.5px]" /></Field>
@@ -245,6 +253,8 @@ export function SettingsView() {
             <Field label="Narration, per 1k characters" htmlFor="p-voice"><Num id="p-voice" value={draft.prices.voicePer1kCharsUsd} step={0.01} min={0} suffix="USD" onChange={(n) => set("prices", { voicePer1kCharsUsd: n })} /></Field>
             <Field label="Claude input, per 1M tokens" htmlFor="p-cin"><Num id="p-cin" value={draft.prices.claudeInputPerMTokUsd} step={0.5} min={0} suffix="USD" onChange={(n) => set("prices", { claudeInputPerMTokUsd: n })} /></Field>
             <Field label="Claude output, per 1M tokens" htmlFor="p-cout"><Num id="p-cout" value={draft.prices.claudeOutputPerMTokUsd} step={0.5} min={0} suffix="USD" onChange={(n) => set("prices", { claudeOutputPerMTokUsd: n })} /></Field>
+            <Field label="OpenRouter input, per 1M tokens" htmlFor="p-orin"><Num id="p-orin" value={draft.prices.openRouterInputPerMTokUsd} step={0.01} min={0} suffix="USD" onChange={(n) => set("prices", { openRouterInputPerMTokUsd: n })} /></Field>
+            <Field label="OpenRouter output, per 1M tokens" htmlFor="p-orout"><Num id="p-orout" value={draft.prices.openRouterOutputPerMTokUsd} step={0.01} min={0} suffix="USD" onChange={(n) => set("prices", { openRouterOutputPerMTokUsd: n })} /></Field>
             <Field label="Transcription, per minute" htmlFor="p-stt"><Num id="p-stt" value={draft.prices.transcriptionPerMinuteUsd} step={0.05} min={0} suffix="USD" onChange={(n) => set("prices", { transcriptionPerMinuteUsd: n })} /></Field>
           </div>
         </Section>

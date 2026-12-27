@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_OPENROUTER_MODEL, SCRIPT_PROVIDERS } from "./llm-models";
 
 export const LANGUAGES = ["tr", "en"] as const;
 export const INPUT_MODES = ["topic", "script", "document", "url", "audio"] as const;
@@ -179,7 +180,7 @@ export const ProjectSourceSchema = z.object({
   audioFileName: z.string().optional(),
   transcriptText: z.string().optional(),
   draftOrigin: z
-    .enum(["pasted", "claude", "extractive", "demo", "transcript", "manual"])
+    .enum(["pasted", "claude", "openrouter", "extractive", "demo", "transcript", "manual"])
     .optional(),
   claims: z.array(ClaimSchema).optional(),
 });
@@ -374,7 +375,9 @@ export interface LogEntry {
 
 export const AppSettingsSchema = z.object({
   models: z.object({
+    scriptProvider: z.enum(SCRIPT_PROVIDERS).default("anthropic"),
     script: z.string().default("claude-sonnet-5-5"),
+    openRouterModel: z.string().default(DEFAULT_OPENROUTER_MODEL),
     image: z.string().default("recraft/v4.1/flash/text-to-image"),
     imageToVideo: z.string().default("fal-ai/kling-video/v2.1/standard/image-to-video"),
     voice: z.string().default("eleven_v4"),
@@ -399,6 +402,8 @@ export const AppSettingsSchema = z.object({
   prices: z.object({
     claudeInputPerMTokUsd: z.number().default(3),
     claudeOutputPerMTokUsd: z.number().default(15),
+    openRouterInputPerMTokUsd: z.number().default(0.02),
+    openRouterOutputPerMTokUsd: z.number().default(0.1),
     imageUsd: z.number().default(0.007),
     imageToVideoPerSecondUsd: z.number().default(0.07),
     voicePer1kCharsUsd: z.number().default(0.2),

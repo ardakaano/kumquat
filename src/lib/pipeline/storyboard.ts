@@ -14,6 +14,7 @@ import { localDirections } from "../providers/demo/script";
 import { redact, type SceneDirection } from "../providers/types";
 import { addActualCost, refreshEstimate } from "../costs";
 import { normalizeScript, segmentScript, verifyVerbatim, wpmFor } from "@/shared/script";
+import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
 import { getPreset } from "@/shared/styles";
 import { MOTIONS, TRANSITIONS, type Motion, type Scene, type Transition } from "@/shared/types";
 
@@ -70,6 +71,7 @@ async function buildStoryboardNow(projectId: string, opts: { db?: DB; signal?: A
   if (toDirect.length) {
     const scenesForDirector = toDirect.map(({ p, i }) => ({ index: i, text: p.draft.text }));
     const provider = getScriptProvider({ demo: project.demo, settings });
+    const scriptModel = activeScriptModel(settings);
     directedBy = provider.id;
     try {
       const res = await provider.directScenes({
@@ -83,11 +85,11 @@ async function buildStoryboardNow(projectId: string, opts: { db?: DB; signal?: A
       });
       directions = new Map(res.directions.map((d) => [d.index, d]));
       if (res.usage.inputTokens || res.usage.outputTokens) {
-        const usd =
-          ((res.usage.inputTokens ?? 0) * settings.prices.claudeInputPerMTokUsd + (res.usage.outputTokens ?? 0) * settings.prices.claudeOutputPerMTokUsd) / 1e6;
+        const usd = scriptTokenCostUsd(res.usage, settings);
+        const label = scriptModel.provider === "openrouter" ? `${scriptModel.label} (OpenRouter)` : provider.model;
         addActualCost(projectId, {
           id: "claude-storyboard",
-          label: `Storyboard direction · ${provider.model}`,
+          label: `Storyboard direction · ${label}`,
           units: Number((((res.usage.inputTokens ?? 0) + (res.usage.outputTokens ?? 0)) / 1e6).toFixed(4)),
           unit: "Mtok",
           unitPriceUsd: usd,
@@ -96,7 +98,7 @@ async function buildStoryboardNow(projectId: string, opts: { db?: DB; signal?: A
         }, db);
       }
     } catch (e) {
-      warnings.push(`Claude direction failed (${redact(e instanceof Error ? e.message : String(e)).slice(0, 160)}). Used local direction instead.`);
+      warnings.push(`${scriptModel.providerLabel} direction failed (${redact(e instanceof Error ? e.message : String(e)).slice(0, 160)}). Used local direction instead.`);
       directedBy = "local-fallback";
       directions = new Map(localDirections({ scenes: scenesForDirector, styleId: project.style }).map((d) => [d.index, d]));
     }

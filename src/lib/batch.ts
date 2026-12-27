@@ -24,7 +24,8 @@ import { parseBatchCsv, type BatchRow } from "@/shared/batch";
 import { listAllStyles } from "./styles";
 import { toCsv } from "@/shared/csv";
 import { toCents } from "@/shared/costs";
-import { segmentScript, slugify, spokenText } from "@/shared/script";
+import { countWords, segmentScript, slugify, spokenText } from "@/shared/script";
+import { scriptTokensCostUsd } from "@/shared/llm-models";
 import { imageCostPerImageUsd } from "@/shared/image-models";
 import type { AppSettings, Language } from "@/shared/types";
 import { isRunning } from "@/shared/state";
@@ -58,7 +59,7 @@ function estimateRow(row: BatchRow, settings: AppSettings, demo: boolean, imageU
     usd += (chars / 1000) * p.voicePer1kCharsUsd + scenes * imageUsd;
     const inTok = row.mode === "script" ? scenes * 110 + 900 : 2500 + (row.mode === "topic" ? 4000 : 0);
     const outTok = row.mode === "script" ? scenes * 110 + 300 : Math.round((row.durationSeconds / 60) * wpm * 1.5) + 400;
-    usd += (inTok * p.claudeInputPerMTokUsd + outTok * p.claudeOutputPerMTokUsd) / 1e6;
+    usd += scriptTokensCostUsd(inTok, outTok, settings);
     if (!row.voiceId && !settings.voice.defaultVoiceId[row.language]) warnings.push("No voice: set a default voice in Settings or a voice_id column.");
   }
   if (row.mode !== "script") warnings.push(row.mode === "topic" ? "Narration is drafted, then waits for your approval." : "Article is fetched and a narration draft waits for your approval.");

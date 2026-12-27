@@ -327,13 +327,18 @@ test("a narrow screen says the full editor is for desktop", async ({ page }) => 
 
 test("settings: keys are entered in masked fields and never shown back", async ({ page }) => {
   await page.goto("/settings");
-  for (const name of ["ANTHROPIC_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]) {
+  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"]) {
     const field = page.getByLabel(`${name} value`);
     await expect(field).toBeVisible();
     await expect(field).toHaveAttribute("type", "password");
     await expect(field).toHaveValue("");
   }
   await expect(page.getByText(/Not set|Set/).first()).toBeVisible();
+  // Writing provider cards: Anthropic direct, DeepSeek and MiniMax through OpenRouter.
+  await expect(page.getByRole("radiogroup", { name: "Writing provider" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Anthropic/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /DeepSeek/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /MiniMax/ })).toBeVisible();
   const api = await (await page.request.get("/api/settings")).text();
   expect(api).not.toMatch(/sk-ant|sk_[a-z0-9]{8}/i);
 });

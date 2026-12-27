@@ -59,10 +59,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col md:flex-row">
       <aside className="hidden w-[15rem] shrink-0 flex-col border-r border-border bg-background md:flex lg:w-[16rem]" aria-label="Primary">
-        <Link href="/projects" className="flex items-baseline gap-2 px-5 pb-6 pt-6">
-          <span className="display text-[28px] leading-none text-foreground">Kumquat</span>
+        <Link href="/projects" className="block px-5 pb-2 pt-6" aria-label="Kumquat home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/kumquat-logo-on-dark.svg" alt="Kumquat" className="h-11 w-auto" />
         </Link>
-        <p className="-mt-4 px-5 pb-5 text-[12px] italic text-muted-foreground display">From words to editorial films.</p>
+        <p className="px-5 pb-5 text-[12px] italic text-muted-foreground display">From words to editorial films.</p>
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
           {NAV.map(({ href, label, icon: Icon, match }) => {
             const active = match(pathname);
@@ -90,7 +91,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <header className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 md:hidden">
-        <Link href="/projects" className="display text-xl">Kumquat</Link>
+        <Link href="/projects" className="flex items-center" aria-label="Kumquat home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/kumquat-logo-on-dark.svg" alt="Kumquat" className="h-8 w-auto" />
+        </Link>
         <nav className="flex items-center gap-1" aria-label="Primary">
           {NAV.map(({ href, label, icon: Icon, match }) => (
             <Link

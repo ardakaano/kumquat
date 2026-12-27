@@ -29,7 +29,7 @@ interface Preview {
   maxParallel: number;
   imageModel?: string;
   imageUsd?: number;
-  keys: { anthropic: boolean; fal: boolean; elevenlabs: boolean };
+  keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean };
 }
 
 const TEMPLATE = toCsv([

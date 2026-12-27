@@ -6,6 +6,7 @@ import { keyStatus } from "@/lib/providers/types";
 
 const Body = z.object({
   ANTHROPIC_API_KEY: z.string().max(500).nullable().optional(),
+  OPENROUTER_API_KEY: z.string().max(500).nullable().optional(),
   FAL_KEY: z.string().max(500).nullable().optional(),
   ELEVENLABS_API_KEY: z.string().max(500).nullable().optional(),
 });

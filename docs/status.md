@@ -2,16 +2,16 @@
 
 Last full run: 27 Dec 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chrome for Playwright.
 
-**Read this first.** This is a development snapshot from 17 Oct 2026. DEMO mode, rendering, validation, queueing, cancel/resume, import and the UI are verified for real. The Claude and ElevenLabs adapters have **never been run against the real services** — they were checked with mocked HTTP and free read-only key checks (below). fal.ai image generation was exercised live for the image-model comparison (see `docs/image-model-comparison.md` and "Image models" below). See "Not verified live" below.
+**Read this first.** This is a development snapshot from 17 Oct 2026. DEMO mode, rendering, validation, queueing, cancel/resume, import and the UI are verified for real. The Claude, OpenRouter and ElevenLabs adapters have **never been run against the real services** — they were checked with mocked HTTP and free read-only key checks (below). fal.ai image generation was exercised live for the image-model comparison (see `docs/image-model-comparison.md` and "Image models" below). See "Not verified live" below.
 
 ## Verified results
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **155 passed**, 10 files, ~35 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Unit + integration (`npm test`) | **164 passed**, 10 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
 | Browser (`npm run test:e2e`, Chrome, 1280×800) | **12 passed** quick tests; with `E2E_GENERATE=1` **14 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
 | `npm run typecheck` | clean |
-| `npm run lint` | 0 errors, 27 warnings (see Known issues) |
+| `npm run lint` | 0 errors, 28 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
 | Demo video, English | `samples/demo-en.mp4`: 27.5 MB, 44.01 s, 1080×1920, 30 fps, H.264 High + AAC 48 kHz, 1320/1320 frames, 11/11 validation checks |
 | Demo video, Türkçe | `samples/demo-tr.mp4`: 35.9 MB, 40.92 s, 1227/1227 frames, 11/11 checks, İ ı ş ğ ç ü render correctly |
@@ -40,13 +40,13 @@ Demo render time: about 2 minutes on the development machine for 44 s of video (
 - Five input modes plus CSV batch; wizard (Mode → Source → Settings → Illustrations → Script → Storyboard); Projects library with search and grid/list; Templates; Style Library; Settings.
 - Editor: storyboard with drag reorder, split, merge, per-scene regenerate, style override, image upload; Remotion Player preview with safe-area guides, caption toggle and canvas ratio; waveform with scene boundaries and selectable, nudgeable caption words; pipeline, cost and validation views; keyboard shortcuts; collapsible panes; narrow-screen notice.
 - Keep Original Script lock, Polish copy / Fit to duration / Preserve verbatim with diff and version history.
-- Four built-in styles plus your own: add a style by describing it in words (free), letting Claude expand your words (one small paid call, about $0.014, only on click), pasting or uploading JSON (one or many, all or nothing), copying an existing style, or picking the palette from an image (in the browser). Edit, duplicate, export, delete (refused while a project, a scene override or the Settings default uses it). Per-project style bible (notes, extra prompt, up to 6 reference images).
+- Four built-in styles plus your own: add a style by describing it in words (free), letting the selected writing model expand your words (one small paid call, pennies, only on click), pasting or uploading JSON (one or many, all or nothing), copying an existing style, or picking the palette from an image (in the browser). Edit, duplicate, export, delete (refused while a project, a scene override or the Settings default uses it). Per-project style bible (notes, extra prompt, up to 6 reference images).
 - Caption look per video: 7 fonts (Inter, Montserrat, Playfair Display, Lora, Bebas Neue, Courier Prime, Caveat), letter case (as written, ALL CAPS, all lower, Title Case; Turkish İ/ı handled), text and highlight colours, box or no box with opacity, shadow or outline, size S to XL, position. Chosen in the wizard (step 3) and the editor's Look tab, with a live preview that uses the renderer's CSS.
 - Exports: MP4, SRT, narration MP3, manifest JSON, project ZIP; batch export folder with `summary.csv`.
 
 **Engineering**
 - Explicit state machine, derived step staleness, atomic job claim, resume on restart, cancellation with abort signals, bounded retries with backoff, spend ceiling checked before every provider call, provider-call cache.
-- Adapters: Anthropic (schema-validated; research only cites URLs actually returned), fal.ai, ElevenLabs (TTS, alignment, Scribe transcription). Configurable model IDs, prices, voice-model capabilities.
+- Adapters: Anthropic and OpenRouter (DeepSeek, MiniMax, custom models; schema-validated structured output, web-search plugin research only cites returned URL annotations), fal.ai, ElevenLabs (TTS, alignment, Scribe transcription). Configurable model IDs, prices, voice-model capabilities; the writing provider is chosen in Settings.
 - ffprobe validation, two-pass loudness normalisation, music ducking, Desktop launcher.
 
 ## Real keys: what was checked without spending anything
@@ -61,7 +61,7 @@ Once real keys were present, only free read-only calls were made:
 
 ## Not verified live (generation calls)
 
-- Any call to Claude or ElevenLabs. Adapters are tested against mocked HTTP and the SDK's types; request shapes follow current documentation but a real run may need small adjustments. For fal.ai, only image generation was run live (model comparison); other models and parameter combinations remain untested.
+- Any call to Claude, OpenRouter models or ElevenLabs. Adapters are tested against mocked HTTP and the SDK's types; request shapes follow current documentation but a real run may need small adjustments. For fal.ai, only image generation was run live (model comparison); other models and parameter combinations remain untested. The OpenRouter adapter (DeepSeek / MiniMax presets, structured outputs, web plugin) has not been exercised live yet.
 - `eleven_v4` on the Text-to-Speech endpoint: documentation lists it for content creation, but it was not exercised. Alignment is deliberately off for v3/v4 (see decisions).
 - Claude web-search research and claim verification beyond the mocked flow.
 - Reference-image conditioning on fal models (only attempted for Kontext/edit-style model IDs).
@@ -89,7 +89,7 @@ The default is Recraft V4.1 Flash ($0.007 per image), chosen from a seven-model 
 
 ## Known issues and limits
 
-- 27 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
+- 28 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
 - A crash in the instant between a paid provider response and writing its file can lose that one response; the cache removes every other double-charge path.
 - Per-scene narration (the v3/v4 default here) is measured at scene level; word positions inside a scene are estimated and labelled as such.
 - Batch creation runs its rows inside one request, so a 100-row batch with URL/topic rows can take a while before the page redirects.

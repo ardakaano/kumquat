@@ -9,6 +9,7 @@ import { probe } from "@/lib/media/ffmpeg";
 import { extractDocument, documentKind } from "@/lib/importers/document";
 import { UrlImportError, fetchArticle } from "@/lib/importers/url";
 import { translateText } from "@/lib/importers/translate";
+import { getScriptProvider, hasScriptKey } from "@/lib/providers/registry";
 import { detectLanguage } from "@/shared/language";
 import { getSettings } from "@/lib/db/repo";
 import { countWords, normalizeScript } from "@/shared/script";
@@ -48,21 +49,24 @@ export const POST = handle(async (req, { params }: P) => {
       const guess = detectLanguage(art.text);
       const target = project.language as "tr" | "en";
       let finalArt = art;
-      if (guess.lang && guess.lang !== target && guess.confidence >= 0.45 && process.env.ANTHROPIC_API_KEY) {
-        try {
-          const settings = getSettings();
-          const translatedText = await translateText(art.text, target, settings.models.script);
-          const translatedTitle = art.title ? await translateText(art.title, target, settings.models.script) : art.title;
-          finalArt = {
-            ...art,
-            title: translatedTitle,
-            text: normalizeScript(translatedText),
-            excerpt: translatedText.slice(0, 280).trim(),
-            words: countWords(translatedText),
-            warnings: [...art.warnings, `Translated from ${guess.lang} to ${target}.`],
-          };
-        } catch (te) {
-          finalArt = { ...art, warnings: [...art.warnings, `Translation failed: ${te instanceof Error ? te.message : String(te)}`] };
+      if (guess.lang && guess.lang !== target && guess.confidence >= 0.45) {
+        const settings = getSettings();
+        if (hasScriptKey(settings)) {
+          try {
+            const translator = getScriptProvider({ demo: false, settings });
+            const translatedText = await translateText(translator, art.text, target, req.signal);
+            const translatedTitle = art.title ? await translateText(translator, art.title, target, req.signal) : art.title;
+            finalArt = {
+              ...art,
+              title: translatedTitle,
+              text: normalizeScript(translatedText),
+              excerpt: translatedText.slice(0, 280).trim(),
+              words: countWords(translatedText),
+              warnings: [...art.warnings, `Translated from ${guess.lang} to ${target}.`],
+            };
+          } catch (te) {
+            finalArt = { ...art, warnings: [...art.warnings, `Translation failed: ${te instanceof Error ? te.message : String(te)}`] };
+          }
         }
       }
       updateProject(id, {

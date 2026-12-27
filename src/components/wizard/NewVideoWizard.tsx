@@ -40,6 +40,7 @@ import { formatDuration, formatUsd } from "@/shared/format";
 import { estimateSpeakingMs, countWords, findTags, normalizeScript } from "@/shared/script";
 import { SAMPLE_SCRIPTS } from "@/shared/samples";
 import { approxSceneCount } from "@/shared/image-models";
+import { activeScriptModel } from "@/shared/llm-models";
 import { templateById } from "@/shared/templates";
 import { getPreset } from "@/shared/styles";
 import { CAPTION_STYLES, type AppSettings, type CaptionLook, type CaptionStyle, type Format, type InputMode, type Language, type StyleId } from "@/shared/types";
@@ -48,7 +49,7 @@ const STEPS = ["Mode", "Source", "Settings", "Illustrations", "Script", "Storybo
 
 const MODES: { id: InputMode; icon: typeof FileText; title: string; blurb: string; badge?: string }[] = [
   { id: "script", icon: FileText, title: "Script to Video", blurb: "Paste a finished script. It stays word for word; Kumquat only splits it into scenes and writes visual directions.", badge: "Start here" },
-  { id: "topic", icon: Lightbulb, title: "Topic to Video", blurb: "Give a topic and angle. Claude drafts the narration, optionally researching with sources you can verify." },
+  { id: "topic", icon: Lightbulb, title: "Topic to Video", blurb: "Give a topic and angle. The writing model drafts the narration, optionally researching with sources you can verify." },
   { id: "document", icon: FileUp, title: "Document to Video", blurb: "Upload .md, .txt, .pdf or .docx. You review an editable narration draft before anything is spoken." },
   { id: "url", icon: Globe, title: "URL to Video", blurb: "Paste a public article, YouTube, Instagram Reels or TikTok link. Kumquat extracts the text, never bypasses paywalls, and drafts narration for approval." },
   { id: "audio", icon: AudioLines, title: "Audio to Video", blurb: "Bring your own .mp3 or .wav. Your recording is used as-is: no synthetic narration is generated." },
@@ -123,7 +124,7 @@ const INITIAL: Form = {
 };
 
 interface Health {
-  keys: { anthropic: boolean; fal: boolean; elevenlabs: boolean };
+  keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean };
   allKeys: boolean;
   anyKey: boolean;
 }
@@ -192,6 +193,10 @@ export function NewVideoWizard() {
   const { data: health } = useApi<Health>("/api/health");
   const { data: settingsData } = useApi<{ settings: AppSettings }>("/api/settings");
   const settings = settingsData?.settings;
+  const scriptModel = settings ? activeScriptModel(settings) : null;
+  const scriptKey = scriptModel?.keyName ?? "ANTHROPIC_API_KEY";
+  const scriptProviderName = scriptModel?.providerLabel ?? "Anthropic";
+  const scriptKeyOk = health ? (scriptModel ? health.keys[scriptModel.provider] : health.keys.anthropic || health.keys.openrouter) : false;
 
   const wpm = settings ? (f.language === "tr" ? settings.speaking.wpmTr : settings.speaking.wpmEn) : f.language === "tr" ? 135 : 150;
 
@@ -448,7 +453,7 @@ export function NewVideoWizard() {
       const id = await ensureProject();
       const b = await post<Bundle & { draft?: { aiAssisted: boolean } }>(id, { action: "draft_script" });
       setBundle(b);
-      toast.success(b.draft?.aiAssisted ? "Claude drafted the narration. Review it below." : "Extractive draft ready. It uses leading sentences of your source; edit freely.");
+      toast.success(b.draft?.aiAssisted ? "The writing model drafted the narration. Review it below." : "Extractive draft ready. It uses leading sentences of your source; edit freely.");
     });
   }
 
@@ -514,7 +519,8 @@ export function NewVideoWizard() {
     (f.mode === "url" && Boolean(p?.source.extractedText && (p.source.extractedWordCount ?? 0) > 20)) ||
     (f.mode === "audio" && Boolean(p?.source.audioAssetId) && countWords(f.transcript) >= 3);
 
-  const keyMissing = health && !f.demo && f.mode === "topic" && !health.keys.anthropic;
+  const keyMissing = health && !f.demo && f.mode === "topic" && !scriptKeyOk;
+  const missingLiveKeys = health ? [scriptKeyOk ? null : scriptKey, health.keys.fal ? null : "FAL_KEY", health.keys.elevenlabs ? null : "ELEVENLABS_API_KEY"].filter((k): k is string => Boolean(k)) : [];
   const missing = [!f.languageConfirmed && "confirm the language", f.mode !== "audio" && !f.voiceConfirmed && "choose and confirm a voice"].filter(Boolean) as string[];
 
   return (
@@ -618,10 +624,10 @@ export function NewVideoWizard() {
                   <Switch checked={f.research} onCheckedChange={(v) => upd({ research: v })} aria-label="Research with web search" className="mt-0.5" />
                   <div>
                     <div className="text-[14px] font-medium">Research with web search</div>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">Claude searches the web and the script cites only sources it actually found. Claims it cannot verify are flagged for you to approve or edit. Kumquat never invents citations.</p>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">The writing model searches the web and the script cites only sources it actually found. Claims it cannot verify are flagged for you to approve or edit. Kumquat never invents citations.</p>
                   </div>
                 </div>
-                {keyMissing ? <Note tone="warn" >Topic to Video writes with Claude and needs <span className="font-mono">ANTHROPIC_API_KEY</span> in .env. Without it, use Script to Video and paste your own script.</Note> : null}
+                {keyMissing ? <Note tone="warn" >Topic to Video writes with {scriptProviderName} and needs <span className="font-mono">{scriptKey}</span> in .env. Without it, use Script to Video and paste your own script.</Note> : null}
                 {f.demo ? <Note tone="warn">DEMO mode has no writing model, so topics cannot be drafted. Turn DEMO off in step 3 after adding a key, or choose Script to Video.</Note> : null}
               </div>
             ) : null}
@@ -787,9 +793,9 @@ export function NewVideoWizard() {
                   <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-muted-foreground">
                     {f.demo
                       ? "Narration comes from a local system voice and the art is generated on this Mac. No paid API calls are made, the video is clearly marked as demo art, and the result is a real MP4."
-                      : health && !health.allKeys
-                        ? `Live providers need keys in .env. Missing: ${[!health.keys.anthropic && "ANTHROPIC_API_KEY", !health.keys.fal && "FAL_KEY", !health.keys.elevenlabs && "ELEVENLABS_API_KEY"].filter(Boolean).join(", ")}. You will see an estimate and set a maximum spend before anything is billed.`
-                        : "Live providers (fal.ai, ElevenLabs, Claude). You will see an estimate and set a maximum spend before anything is billed."}
+                      : health && missingLiveKeys.length > 0
+                        ? `Live providers need keys in .env. Missing: ${missingLiveKeys.join(", ")}. You will see an estimate and set a maximum spend before anything is billed.`
+                        : `Live providers (${scriptProviderName}, fal.ai, ElevenLabs). You will see an estimate and set a maximum spend before anything is billed.`}
                   </p>
                 </div>
               </div>
@@ -846,10 +852,10 @@ export function NewVideoWizard() {
                   <h2 className="text-[16px] font-semibold">Draft the narration</h2>
                   <p className="max-w-xl text-[13px] leading-relaxed text-muted-foreground">
                     {f.mode === "topic"
-                      ? "Claude will write about “" + f.topic + "” in " + (f.language === "tr" ? "Turkish" : "English") + (f.research ? ", researching the web first." : ".") + " You approve the text before any narration is generated."
-                      : p.demo || !health?.keys.anthropic
-                        ? "No Claude key is available, so Kumquat will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely."
-                        : "Claude will turn the source into a spoken script of about the target length. The source stays separate from the narration, and you approve the result."}
+                      ? `${scriptProviderName} will write about “` + f.topic + "” in " + (f.language === "tr" ? "Turkish" : "English") + (f.research ? ", researching the web first." : ".") + " You approve the text before any narration is generated."
+                      : p.demo || !scriptKeyOk
+                        ? `No ${scriptProviderName} key is available, so Kumquat will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely.`
+                        : `${scriptProviderName} (${scriptModel?.label ?? scriptModel?.model ?? "selected model"}) will turn the source into a spoken script of about the target length. The source stays separate from the narration, and you approve the result.`}
                   </p>
                   <Button onClick={draftNow} disabled={busy === "draft"}>{busy === "draft" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Wand2 data-icon="inline-start" />} {busy === "draft" ? "Drafting…" : "Draft narration"}</Button>
                 </div>
@@ -861,7 +867,7 @@ export function NewVideoWizard() {
                         {locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />} {locked ? "Script locked: spoken text is verbatim" : "Script unlocked"}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[12px] text-muted-foreground">{p.source.draftOrigin === "claude" ? "Draft by Claude" : p.source.draftOrigin === "extractive" ? "Extractive draft (no AI)" : p.source.draftOrigin === "transcript" ? "From your transcript" : "Narration"}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[12px] text-muted-foreground">{p.source.draftOrigin === "claude" ? "Draft by Claude" : p.source.draftOrigin === "openrouter" ? "Draft by OpenRouter" : p.source.draftOrigin === "extractive" ? "Extractive draft (no AI)" : p.source.draftOrigin === "transcript" ? "From your transcript" : "Narration"}</span>
                     )}
                     {f.mode === "script" ? (
                       locked ? <Button variant="outline" size="sm" onClick={() => setLock(false)}><LockOpen data-icon="inline-start" /> Unlock to edit</Button> : <Button variant="outline" size="sm" onClick={() => setLock(true)}><Lock data-icon="inline-start" /> Lock again</Button>
@@ -929,7 +935,7 @@ export function NewVideoWizard() {
                   {busy === "approve" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />} {busy === "approve" ? "Building storyboard…" : "Approve script & build storyboard"}
                 </Button>
               </div>
-              {busy === "approve" ? <p role="status" className="text-right text-[12px] text-lilac">{f.demo ? "Splitting the script into scenes…" : "Claude is directing the scenes. This usually takes 15 to 25 seconds. Please don’t click again."}</p> : null}
+              {busy === "approve" ? <p role="status" className="text-right text-[12px] text-lilac">{f.demo ? "Splitting the script into scenes…" : `${scriptProviderName} is directing the scenes. This usually takes 15 to 25 seconds. Please don’t click again.`}</p> : null}
               {unreviewed > 0 ? <p className="text-right text-[12px] text-warning">{unreviewed} unverified claim(s) must be approved or removed first.</p> : null}
             </div>
 

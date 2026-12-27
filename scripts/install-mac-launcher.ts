@@ -14,23 +14,7 @@ const app = path.join(target, "Kumquat.app");
 const port = process.env.PORT ?? "3000";
 const nodeDir = path.dirname(process.execPath);
 
-const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.45"/>
-    </filter>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="188" fill="#0D1018" filter="url(#shadow)"/>
-  <rect x="101.5" y="101.5" width="821" height="821" rx="186.5" fill="none" stroke="#2A3040" stroke-width="3"/>
-  <!-- vertical 9:16 frame -->
-  <rect x="338" y="214" width="348" height="596" rx="46" fill="#151A25" stroke="#9A80F5" stroke-width="22"/>
-  <!-- F mark built from flowing bars -->
-  <rect x="418" y="298" width="64" height="428" rx="32" fill="#9A80F5"/>
-  <rect x="418" y="298" width="196" height="64" rx="32" fill="#B19EFF"/>
-  <rect x="418" y="466" width="150" height="60" rx="30" fill="#D9CEFF"/>
-  <circle cx="602" cy="674" r="30" fill="#9A80F5"/>
-  <circle cx="602" cy="674" r="12" fill="#0D1018"/>
-</svg>`;
+const iconSource = path.join(repo, "public/brand/kumquat-icon-on-dark.svg");
 
 async function makeIcns(resources: string) {
   const iconset = path.join(os.tmpdir(), `kumquat-${process.pid}.iconset`);
@@ -42,11 +26,10 @@ async function makeIcns(resources: string) {
     [512, "icon_512x512.png"], [1024, "icon_512x512@2x.png"],
   ];
   for (const [px, name] of sizes) {
-    await sharp(Buffer.from(iconSvg), { density: 144 }).resize(px, px).png().toFile(path.join(iconset, name));
+    await sharp(iconSource, { density: 288 }).resize(px, px).png().toFile(path.join(iconset, name));
   }
   execFileSync("iconutil", ["-c", "icns", iconset, "-o", path.join(resources, "AppIcon.icns")]);
   fs.rmSync(iconset, { recursive: true, force: true });
-  fs.writeFileSync(path.join(repo, "public/icon.svg"), iconSvg);
 }
 
 const launcher = `#!/bin/bash

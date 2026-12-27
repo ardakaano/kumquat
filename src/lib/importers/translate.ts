@@ -1,15 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type { ScriptProvider } from "../providers/types";
 
 const LANG_NAME: Record<string, string> = { tr: "Turkish", en: "English" };
 
-export async function translateText(
-  text: string,
-  target: "tr" | "en",
-  model: string,
-): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set.");
-  const client = new Anthropic({ apiKey, timeout: 120_000, maxRetries: 0 });
+/** Translates text with whichever writing provider Settings selects (Anthropic or OpenRouter), one chunk per call. */
+export async function translateText(provider: ScriptProvider, text: string, target: "tr" | "en", signal?: AbortSignal): Promise<string> {
+  if (!provider.translate) throw new Error(`${provider.id} cannot translate text.`);
+  const translate = provider.translate.bind(provider);
 
   // Chunk to stay within output limits.
   const chunks: string[] = [];
@@ -28,22 +24,9 @@ export async function translateText(
 
   const out: string[] = [];
   for (const chunk of chunks) {
-    const msg = await client.messages.create({
-      model,
-      max_tokens: 4096,
-      messages: [
-        {
-          role: "user",
-          content: `Translate the following text to ${LANG_NAME[target] ?? target}. Preserve meaning, tone and paragraph structure. Return only the translated text, no explanations.\n\n${chunk}`,
-        },
-      ],
-    });
-    const t = msg.content
-      .filter((b) => b.type === "text")
-      .map((b) => (b as { type: "text"; text: string }).text)
-      .join("")
-      .trim();
-    if (!t) throw new Error("Claude returned an empty translation.");
+    const res = await translate({ text: chunk, target, signal });
+    const t = res.text.trim();
+    if (!t) throw new Error(`${LANG_NAME[target] ?? target} translation came back empty.`);
     out.push(t);
   }
   return out.join("\n\n");

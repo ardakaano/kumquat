@@ -18,7 +18,7 @@ const BUILT_IN: StyleRow[] = STYLE_IDS.map((id) => STYLE_PRESETS[id]);
 
 /** Every style (built-in first, then the user's). Registers the user's styles so `getPreset` resolves them here. */
 export function useStyles() {
-  const { data, loading, error, refresh } = useApi<{ styles: StyleRow[]; ai: { available: boolean; estimateUsd: number } }>("/api/styles");
+  const { data, loading, error, refresh } = useApi<{ styles: StyleRow[]; ai: { available: boolean; estimateUsd: number; provider?: string } }>("/api/styles");
   const styles = useMemo(() => {
     const list = data?.styles ?? BUILT_IN;
     registerStyles(list);

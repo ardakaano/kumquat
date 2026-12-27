@@ -1,13 +1,22 @@
 import { z } from "zod";
 import { body, handle, json } from "@/lib/api";
 import { getSettings } from "@/lib/db/repo";
-import { keyPresent } from "@/lib/providers/types";
+import { hasScriptKey } from "@/lib/providers/registry";
+import { activeScriptModel } from "@/shared/llm-models";
 import { createStyle, listAllStyles, styleDraftCostUsd, styleUsage } from "@/lib/styles";
 
 /** Every style: the four built-in ones, then the user's own with how much they are used. */
 export const GET = handle(async () => {
   const styles = listAllStyles().map((s) => (s.custom ? { ...s, usage: styleUsage(s.id) } : s));
-  return json({ styles, ai: { available: keyPresent("ANTHROPIC_API_KEY"), estimateUsd: Number(styleDraftCostUsd(getSettings()).toFixed(3)) } });
+  const settings = getSettings();
+  return json({
+    styles,
+    ai: {
+      available: hasScriptKey(settings),
+      estimateUsd: Number(styleDraftCostUsd(settings).toFixed(3)),
+      provider: activeScriptModel(settings).providerLabel,
+    },
+  });
 });
 
 const Create = z.object({

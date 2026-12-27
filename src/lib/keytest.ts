@@ -23,6 +23,16 @@ export async function testKey(name: KeyName, settings: AppSettings, fetchImpl: t
       if (!res.ok) return { ok: false, detail: `Anthropic answered ${res.status}. Try again in a moment.` };
       return { ok: true, detail: `Key accepted. Model ${model} is available.` };
     }
+    if (name === "OPENROUTER_API_KEY") {
+      const res = await fetchImpl("https://openrouter.ai/api/v1/key", { headers: { Authorization: `Bearer ${key}` }, signal: timeout() });
+      if (res.status === 401) return { ok: false, detail: "OpenRouter rejected this key (401). Check it was copied completely." };
+      if (!res.ok) return { ok: false, detail: `OpenRouter answered ${res.status}. Try again in a moment.` };
+      const body = (await res.json().catch(() => null)) as { data?: { label?: string; limit?: number | null; usage?: number; limit_remaining?: number | null; is_free_tier?: boolean } } | null;
+      const info = body?.data;
+      const credit = info?.limit == null ? "" : ` Credit used: $${Number(info.usage ?? 0).toFixed(2)} of $${Number(info.limit).toFixed(2)}.`;
+      const model = settings.models.openRouterModel;
+      return { ok: true, detail: `Key accepted${info?.label ? ` (${info.label})` : ""}.${credit} OpenRouter will use ${model} when OpenRouter is the selected writing provider.` };
+    }
     if (name === "ELEVENLABS_API_KEY") {
       const headers = { "xi-api-key": key };
       const models = await fetchImpl("https://api.elevenlabs.io/v1/models", { headers, signal: timeout() });

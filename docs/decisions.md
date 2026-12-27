@@ -66,7 +66,11 @@ After the first real run, FLUX.1 dev was about 80% of a video's cost ($0.059 per
 Image-to-video is optional, opt-in and budgeted by design. Every scene already gets 2.5D pan, zoom and drift for free. The fal adapter has an `animate()` method, but nothing in the pipeline or UI calls it, and Settings marks it reserved rather than pretending it works.
 
 ### Provider adapters are small and injectable
-Each adapter takes `fetchImpl`/`subscribe`/`client` so tests run against mocked HTTP: no key, no spend. Errors are mapped to `auth | quota | rate_limit | timeout | content_policy | bad_request | server | network` with a retryable flag; only retryable errors are retried (bounded, exponential backoff with jitter). Anthropic output is schema-validated (`zodOutputFormat`), and a source URL is accepted only if it was actually returned by the search tool.
+Every adapter takes `fetchImpl`/`subscribe`/`client` so tests run against mocked HTTP: no key, no spend. Errors are mapped to `auth | quota | rate_limit | timeout | content_policy | bad_request | server | network` with a retryable flag; only retryable errors are retried (bounded, exponential backoff with jitter). Anthropic output is schema-validated (`zodOutputFormat`), and a source URL is accepted only if it was actually returned by the search tool.
+
+### The writing provider is a choice, not a dependency
+Everything that writes (narration drafts, storyboard directions, rewrites, style drafts, translation, web research) goes through `ScriptProvider` resolved by `getScriptProvider` from Settings. Anthropic stays available directly; OpenRouter offers DeepSeek and MiniMax presets plus any custom OpenRouter model ID through one OpenAI-compatible `/chat/completions` adapter. Structured calls ask for `response_format: json_schema`, validate the result with Zod, and fall back to schema-in-prompt when an endpoint rejects structured outputs. Research on OpenRouter uses the `web` plugin (with a small per-search fee) and accepts a cited URL only when it appears in the returned `url_citation` annotations. Prices are per-provider in Settings (`claude*` and `openRouter*` per 1M tokens) so estimates and actual-cost reports follow the selected model.
+
 
 ### URL import is deliberately conservative
 Public pages only; DNS-resolved private addresses refused on every redirect; robots.txt honoured; 401/402/403 produce "paste the text instead" rather than any workaround.

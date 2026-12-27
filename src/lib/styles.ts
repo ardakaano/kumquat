@@ -1,9 +1,9 @@
 import { getDb, type DB } from "./db";
 import { ApiError } from "./errors";
-import { AnthropicScriptProvider } from "./providers/anthropic";
-import { keyPresent } from "./providers/types";
+import { getScriptProvider, hasScriptKey } from "./providers/registry";
 import { STYLE_PRESETS, findPreset, setStyleLoader, type StylePreset, type StyleSource } from "@/shared/styles";
 import { StyleInputError, normalizeStyleInput, parseStyleJson, styleInputFromText, type StyleInput } from "@/shared/style-input";
+import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
 import { STYLE_IDS, type AppSettings } from "@/shared/types";
 
 interface Row {
@@ -145,14 +145,15 @@ export function importStyles(text: string, db: DB = getDb()) {
   return { styles: out.map((r) => getCustomStyle(r.preset.id, db)!), warnings: out.flatMap((r) => r.warnings.map((w) => (out.length > 1 ? `${r.preset.name}: ${w}` : w))) };
 }
 
-/** Rough cost of one Claude style draft, shown on the button before anyone clicks. */
+/** Rough cost of one AI style draft with the selected writing model, shown on the button before anyone clicks. */
 export function styleDraftCostUsd(settings: AppSettings) {
-  return (1100 * settings.prices.claudeInputPerMTokUsd + 700 * settings.prices.claudeOutputPerMTokUsd) / 1e6;
+  const m = activeScriptModel(settings);
+  return (1100 * m.inputPerMTokUsd + 700 * m.outputPerMTokUsd) / 1e6;
 }
 
 /**
- * Drafts a style from a plain description. Without `ai` it is free and local; with `ai` Claude writes an English
- * prompt, an avoid list and a palette. Nothing is saved: the result is shown for review first.
+ * Drafts a style from a plain description. Without `ai` it is free and local; with `ai` the selected writing model
+ * (Anthropic or OpenRouter) writes an English prompt, an avoid list and a palette. Nothing is saved: the result is shown for review first.
  */
 export async function draftStyle(args: { name: string; description: string; ai: boolean; settings: AppSettings; signal?: AbortSignal }) {
   const description = args.description.trim();
@@ -162,12 +163,13 @@ export async function draftStyle(args: { name: string; description: string; ai: 
     const { preset, warnings } = wrapInputError(() => normalizeStyleInput(input, { source: "text" }));
     return { input, preset, warnings, costUsd: 0, aiAssisted: false };
   }
-  if (!keyPresent("ANTHROPIC_API_KEY")) throw new ApiError(400, "Improving a style with Claude needs ANTHROPIC_API_KEY. “Use my words” works without it.", "missing_key");
-  const provider = new AnthropicScriptProvider({ model: args.settings.models.script });
+  const scriptModel = activeScriptModel(args.settings);
+  if (!hasScriptKey(args.settings)) throw new ApiError(400, `Improving a style with AI needs ${scriptModel.keyName} (${scriptModel.providerLabel}) in Settings. “Use my words” works without it.`, "missing_key");
+  const provider = getScriptProvider({ demo: false, settings: args.settings, requireReal: true });
+  if (!provider.draftStyle) throw new ApiError(400, `${scriptModel.providerLabel} cannot draft styles.`, "missing_key");
   const out = await provider.draftStyle({ name: args.name, description, builtIns: STYLE_IDS.map((id) => ({ id, name: STYLE_PRESETS[id].name, tagline: STYLE_PRESETS[id].tagline })), signal: args.signal });
   const input: StyleInput = { ...out.style, name: args.name.trim() || out.style.name };
   const { preset, warnings } = wrapInputError(() => normalizeStyleInput(input, { source: "ai" }));
-  const p = args.settings.prices;
-  const costUsd = ((out.usage.inputTokens ?? 0) * p.claudeInputPerMTokUsd + (out.usage.outputTokens ?? 0) * p.claudeOutputPerMTokUsd) / 1e6;
+  const costUsd = scriptTokenCostUsd(out.usage, args.settings);
   return { input, preset, warnings, costUsd: Number(costUsd.toFixed(4)), aiAssisted: true };
 }

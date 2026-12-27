@@ -358,7 +358,7 @@ export function Editor({ projectId }: { projectId: string }) {
               <h2 className="display text-[26px]">No storyboard yet</h2>
               <p className="text-[13.5px] leading-relaxed text-muted-foreground">Approve the script to split it into scenes and draft visual directions. This step is free.</p>
               <Button onClick={primary} disabled={!na.enabled || building}>{building ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Wand2 data-icon="inline-start" />} {building ? "Building storyboard…" : na.label}</Button>
-              {building ? <p role="status" className="text-[12.5px] text-lilac">{project.demo ? "Splitting the script into scenes…" : "Claude is directing the scenes. This usually takes 15 to 25 seconds. Please don’t click again."}</p> : null}
+              {building ? <p role="status" className="text-[12.5px] text-lilac">{project.demo ? "Splitting the script into scenes…" : "The writing model is directing the scenes. This usually takes 15 to 25 seconds. Please don’t click again."}</p> : null}
             </div>
           </div>
         ) : (
