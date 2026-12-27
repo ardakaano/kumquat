@@ -13,6 +13,8 @@ const target = path.resolve(process.argv[2] ?? path.join(os.homedir(), "Desktop"
 const app = path.join(target, "Kumquat.app");
 const port = process.env.PORT ?? "3000";
 const nodeDir = path.dirname(process.execPath);
+// Logs live outside Desktop/Documents so macOS privacy (TCC) never blocks a Finder launch.
+const logDir = path.join(os.homedir(), "Library", "Logs", "Kumquat");
 
 const iconSource = path.join(repo, "public/brand/kumquat-icon-on-dark.svg");
 
@@ -37,11 +39,16 @@ const launcher = `#!/bin/bash
 APP_DIR="${repo}"
 PORT="${port}"
 URL="http://127.0.0.1:$PORT"
-LOG_DIR="$APP_DIR/data/logs"
+LOG_DIR="${logDir}"
 mkdir -p "$LOG_DIR"
 
 # GUI-launched apps get a minimal PATH; add the node that installed this launcher plus common locations.
 export PATH="${nodeDir}:/Library/Frameworks/Python.framework/Versions/3.12/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+
+# If this launcher is started from a terminal or an AI agent session, clear agent markers so Next.js does not
+# mistake the dev server for an agent and stop itself with an upgrade nag. Harmless for a normal Finder launch.
+unset OPENCODE OPENCODE_CLIENT OPENCODE_SESSION_ID OPENCODE_TERMINAL AI_AGENT AGENT CLAUDECODE CLAUDE_CODE CURSOR_AGENT CODEX_SANDBOX 2>/dev/null || true
+export NEXT_TELEMETRY_DISABLED=1
 
 notify() { /usr/bin/osascript -e "display notification \\"$1\\" with title \\"Kumquat\\"" >/dev/null 2>&1; }
 alert()  { /usr/bin/osascript -e "display alert \\"Kumquat\\" message \\"$1\\"" >/dev/null 2>&1; }

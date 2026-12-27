@@ -72,7 +72,7 @@ Use the issue templates. A useful bug report includes:
 - what you expected and what happened instead,
 - the exact steps to reproduce (input mode, DEMO or live, model selected),
 - your OS, Node version, and whether it happens on `main`,
-- relevant lines from the terminal or `data/logs/app.log` — **with API keys and private text removed**.
+- relevant lines from the terminal or `~/Library/Logs/Kumquat/app.log` (launcher) or `data/logs/app.log` — **with API keys and private text removed**.
 
 ## Licensing
 

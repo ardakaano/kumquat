@@ -104,7 +104,7 @@ data/                      git-ignored runtime folder, created on first run:
   logs/                    launcher and app logs
 ```
 
-Demo MP4s are rendered locally and git-ignored because of their size; generate them with `npm run demo`. See [docs/architecture.md](docs/architecture.md) for how the pieces fit and [docs/decisions.md](docs/decisions.md) for why they are built this way.
+Demo MP4s are rendered locally and git-ignored because of their size; generate them with `npm run demo`. The macOS launcher writes its logs to `~/Library/Logs/Kumquat/`. Keep the project folder outside Desktop/Documents/Downloads if you use the launcher: macOS privacy protection can block a Finder-launched app from starting the server there. See [docs/architecture.md](docs/architecture.md) for how the pieces fit and [docs/decisions.md](docs/decisions.md) for why they are built this way.
 
 ## Contributing
 
