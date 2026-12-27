@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/kumquat-logo-on-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="public/brand/kumquat-logo.png">
+    <img src="public/brand/kumquat-logo.png" alt="Kumquat" width="420">
+  </picture>
+</p>
+
 # Kumquat
 
 [![CI](https://github.com/ardakaano/kumquat/actions/workflows/ci.yml/badge.svg)](https://github.com/ardakaano/kumquat/actions/workflows/ci.yml)
