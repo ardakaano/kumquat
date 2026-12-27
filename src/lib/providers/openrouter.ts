@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MOTIONS, STYLE_IDS, TRANSITIONS, type Claim } from "@/shared/types";
-import { VideoIdeasResponseSchema, type VideoIdea } from "@/shared/trends";
+import { VideoIdeaSchema, VideoIdeasResponseSchema, type VideoIdea } from "@/shared/trends";
 import { countWords } from "@/shared/script";
 import { errorFromStatus, networkError, withTimeout } from "./http";
 import { localDirections } from "./demo/script";
@@ -70,7 +70,7 @@ const ChatMessageSchema = z.object({
 });
 
 const ChatResponseSchema = z.object({
-  choices: z.array(z.object({ message: ChatMessageSchema })).min(1),
+  choices: z.array(z.object({ message: ChatMessageSchema, finish_reason: z.string().nullable().optional() })).min(1),
   usage: z
     .object({ prompt_tokens: z.number().optional(), completion_tokens: z.number().optional() })
     .passthrough()
@@ -78,6 +78,71 @@ const ChatResponseSchema = z.object({
 });
 
 type ChatMessage = z.infer<typeof ChatMessageSchema>;
+
+/** Every balanced {...} block in the text, innermost first, ignoring braces inside JSON strings. */
+function balancedObjectChunks(input: string): string[] {
+  const out: string[] = [];
+  const stack: number[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") stack.push(i);
+    else if (ch === "}" && stack.length) {
+      const start = stack.pop()!;
+      out.push(input.slice(start, i + 1));
+    }
+  }
+  return out;
+}
+
+function tryParseJsonChunk(chunk: string): unknown {
+  try {
+    return JSON.parse(chunk);
+  } catch {
+    // Models occasionally leave a trailing comma before a closing bracket.
+    return JSON.parse(chunk.replace(/,\s*([}\]])/g, "$1"));
+  }
+}
+
+/**
+ * Recover video ideas from slightly broken model JSON: a missing comma between idea objects,
+ * a stray trailing comma, or a response cut off partway through the last idea. Every recovered
+ * idea is still validated against VideoIdeaSchema, so nothing half-written reaches the report.
+ */
+export function parseVideoIdeasLoose(text: string): { ideas: VideoIdea[] } | null {
+  const ideas: VideoIdea[] = [];
+  const seen = new Set<string>();
+  const add = (raw: unknown) => {
+    const parsed = VideoIdeaSchema.safeParse(raw);
+    if (!parsed.success || ideas.length >= 8) return;
+    const key = `${parsed.data.title}\u0000${parsed.data.hook}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    ideas.push(parsed.data);
+  };
+  for (const chunk of balancedObjectChunks(text)) {
+    let value: unknown;
+    try {
+      value = tryParseJsonChunk(chunk);
+    } catch {
+      continue;
+    }
+    if (value && typeof value === "object" && Array.isArray((value as { ideas?: unknown }).ideas)) {
+      for (const item of (value as { ideas: unknown[] }).ideas) add(item);
+    } else {
+      add(value);
+    }
+  }
+  return ideas.length ? { ideas } : null;
+}
 
 export interface OpenRouterConfig {
   model: string;
@@ -205,7 +270,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
     return { res, text: await res.text() };
   }
 
-  private parse(attempt: { res: Response; text: string }): { message: ChatMessage; usage: Usage } {
+  private parse(attempt: { res: Response; text: string }): { message: ChatMessage; finishReason: string | null; usage: Usage } {
     let data: unknown;
     try {
       data = JSON.parse(attempt.text);
@@ -213,10 +278,16 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       throw new ProviderError("OpenRouter returned a non-JSON response.", "openrouter", "bad_request");
     }
     const parsed = ChatResponseSchema.safeParse(data);
-    if (!parsed.success) throw new ProviderError("OpenRouter returned an unexpected response.", "openrouter", "bad_request");
+    if (!parsed.success) {
+      // OpenRouter can answer HTTP 200 with {"error": {...}} when the upstream provider fails mid-request.
+      const upstream = (data as { error?: { message?: unknown } | null } | null)?.error?.message;
+      if (typeof upstream === "string" && upstream.trim()) throw new ProviderError(`OpenRouter error: ${upstream.trim()}`, "openrouter", "bad_request");
+      throw new ProviderError("OpenRouter returned an unexpected response.", "openrouter", "bad_request");
+    }
     const choice = parsed.data.choices[0];
     return {
       message: choice.message,
+      finishReason: choice.finish_reason ?? null,
       usage: { inputTokens: parsed.data.usage?.prompt_tokens ?? 0, outputTokens: parsed.data.usage?.completion_tokens ?? 0 },
     };
   }
@@ -250,11 +321,12 @@ export class OpenRouterScriptProvider implements ScriptProvider {
     schema: z.ZodType<T>;
     signal?: AbortSignal;
     plugins?: Plugin[];
+    /** Optional recovery when the model returns almost-valid JSON (missing comma, cut-off tail, …). */
+    salvage?: (text: string) => T | null;
   }): Promise<{ value: T; usage: Usage; citations: Citation[] }> {
     const jsonSchema = jsonSchemaFor(args.schema);
     const base: Record<string, unknown> = {
       model: this.model,
-      max_tokens: args.maxTokens,
       usage: { include: true },
       ...(args.plugins?.length ? { plugins: args.plugins } : {}),
     };
@@ -263,39 +335,76 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       { role: "user", content: args.user },
     ];
     const schemaHint = `Return ONLY one valid JSON object matching this JSON schema. No markdown fences, no commentary:\n${JSON.stringify(jsonSchema)}`;
-    const formattedBody = {
+    const formattedBody = (maxTokens: number) => ({
       ...base,
+      max_tokens: maxTokens,
       messages: messages(`${args.system}\nRespond with one JSON object that matches the required schema. No markdown, no commentary.`),
       response_format: { type: "json_schema", json_schema: { name: args.schemaName, strict: true, schema: jsonSchema } },
-    };
+    });
+    const plainBody = (maxTokens: number) => ({
+      ...base,
+      max_tokens: maxTokens,
+      messages: messages(`${args.system}\n${schemaHint}`),
+    });
 
-    let attempt = await this.raw(formattedBody, args.signal);
+    let maxTokens = args.maxTokens;
     let usedFormat = true;
+    let attempt = await this.raw(formattedBody(maxTokens), args.signal);
     if (!attempt.res.ok) {
       const formatRejected = attempt.res.status === 400 || attempt.res.status === 422 || attempt.res.status === 404;
       if (!(formatRejected && /response_format|json_schema|structured|schema|response format/i.test(attempt.text))) fail(attempt.res, attempt.text);
       usedFormat = false;
-      attempt = await this.raw({ ...base, messages: messages(`${args.system}\n${schemaHint}`) }, args.signal);
+      attempt = await this.raw(plainBody(maxTokens), args.signal);
       if (!attempt.res.ok) fail(attempt.res, attempt.text);
     }
 
-    for (let tries = 0; tries < 2; tries++) {
+    let lastError = "the response did not match the required schema";
+    let grewForTruncation = false;
+    for (let tries = 0; tries < 4; tries++) {
       const parsed = this.parse(attempt);
-      try {
-        const value = args.schema.parse(parseJsonLoose(messageText(parsed.message)));
-        return { value, usage: parsed.usage, citations: citationsOf(parsed.message) };
-      } catch (e) {
-        if (tries === 0 && usedFormat) {
-          // A model ignored the structured-output hint; ask again without response_format, with the schema in the prompt.
-          usedFormat = false;
-          attempt = await this.raw({ ...base, messages: messages(`${args.system}\n${schemaHint}`) }, args.signal);
-          if (!attempt.res.ok) fail(attempt.res, attempt.text);
-          continue;
+      const text = messageText(parsed.message).trim();
+      if (text) {
+        try {
+          const value = args.schema.parse(parseJsonLoose(text));
+          return { value, usage: parsed.usage, citations: citationsOf(parsed.message) };
+        } catch (e) {
+          lastError = e instanceof Error ? e.message : String(e);
         }
-        throw new ProviderError(`OpenRouter returned an invalid structured response: ${e instanceof Error ? e.message : String(e)}`, "openrouter", "bad_request");
+      } else {
+        lastError = "OpenRouter returned an empty response";
       }
+
+      const truncated = parsed.finishReason === "length";
+      const bigger = Math.min(maxTokens * 2, 16000);
+      if (truncated && !grewForTruncation && bigger > maxTokens) {
+        // The model ran out of output tokens mid-JSON; retry once with a larger budget before salvaging.
+        grewForTruncation = true;
+        maxTokens = bigger;
+        lastError = `the response hit the ${args.maxTokens}-token output limit before the JSON was complete`;
+        attempt = await this.raw(usedFormat ? formattedBody(maxTokens) : plainBody(maxTokens), args.signal);
+        if (!attempt.res.ok) fail(attempt.res, attempt.text);
+        continue;
+      }
+      if (text && args.salvage) {
+        let recovered: T | null = null;
+        try {
+          recovered = args.salvage(text);
+        } catch {
+          recovered = null;
+        }
+        if (recovered != null) return { value: recovered, usage: parsed.usage, citations: citationsOf(parsed.message) };
+      }
+      if (usedFormat) {
+        // A model ignored the structured-output hint; ask again without response_format, with the schema in the prompt.
+        usedFormat = false;
+        attempt = await this.raw(plainBody(maxTokens), args.signal);
+        if (!attempt.res.ok) fail(attempt.res, attempt.text);
+        continue;
+      }
+      if (truncated) lastError = `the response was cut off at the ${maxTokens}-token output limit before the JSON was complete`;
+      break;
     }
-    throw new ProviderError("OpenRouter returned an invalid structured response.", "openrouter", "bad_request");
+    throw new ProviderError(`OpenRouter returned an invalid structured response: ${lastError}`, "openrouter", "bad_request");
   }
 
   async directScenes(req: DirectScenesRequest) {
@@ -438,10 +547,11 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       const { value, usage } = await this.completeJson({
         system: trendIdeasSystemPrompt(req.language, count),
         user: trendIdeasUserPayload(req.signals),
-        maxTokens: 4000,
+        maxTokens: 6000,
         schemaName: "video_ideas",
         schema: VideoIdeasResponseSchema,
         signal: req.signal,
+        salvage: parseVideoIdeasLoose,
       });
       return { ideas: value.ideas, usage };
     } catch (e) {

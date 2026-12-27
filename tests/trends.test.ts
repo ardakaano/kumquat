@@ -4,6 +4,7 @@ import { getSettings, saveSettings } from "@/lib/db/repo";
 import { callTregTool, TregError } from "@/lib/treg";
 import { clearLastTrendReport, parseSearchVideos, parseTrendingHashtags, parseTrendingSearches, parseViralSounds, readLastTrendReport, researchTrends } from "@/lib/trends";
 import { testKey } from "@/lib/keytest";
+import { parseVideoIdeasLoose } from "@/lib/providers/openrouter";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/shared/types";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -30,10 +31,12 @@ const TREND_VIDEOS = {
   output: {
     videos: [
       {
-        title: "Why coffee houses changed Europe #coffee #history",
-        author: { nickname: "historian" },
-        share_url: "https://www.tiktok.com/@historian/video/123",
-        statistics: { play_count: 120000, digg_count: 5400 },
+        description: "Why coffee houses changed Europe #coffee #history",
+        author: { name: "historian", followers: 12000 },
+        url: "https://www.tiktok.com/@historian/video/123",
+        post_id: "123",
+        stats: { plays: 120000, likes: 5400, comments: 80 },
+        hashtags: ["coffee", "history"],
       },
     ],
   },
@@ -59,8 +62,14 @@ function idea(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function mockNetwork(handlers?: { hashtagsStatus?: number; hashtagsError?: string; omitIdeas?: boolean }) {
+function mockNetwork(handlers?: {
+  hashtagsStatus?: number;
+  hashtagsError?: string;
+  omitIdeas?: boolean;
+  llm?: (callIndex: number) => { content: string; finishReason?: string };
+}) {
   const calls: { url: string; method: string; headers: Record<string, string>; body: unknown }[] = [];
+  let llmCalls = 0;
   const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]));
@@ -83,8 +92,10 @@ function mockNetwork(handlers?: { hashtagsStatus?: number; hashtagsError?: strin
       return json(TREND_VIDEOS, 200, { "x-treg-cost-micro": "3000", "x-treg-call-id": "call_videos" });
     }
     if (url === "https://openrouter.ai/api/v1/chat/completions") {
-      const content = handlers?.omitIdeas ? "not json at all" : JSON.stringify({ ideas: [idea(), idea({ title: "Second idea", hashtags: ["coffee"], styleId: "minimal-illustrated" })] });
-      return json({ choices: [{ message: { content } }], usage: { prompt_tokens: 1000, completion_tokens: 800 } });
+      const defaultContent = handlers?.omitIdeas ? "not json at all" : JSON.stringify({ ideas: [idea(), idea({ title: "Second idea", hashtags: ["coffee"], styleId: "minimal-illustrated" })] });
+      const reply = handlers?.llm?.(llmCalls) ?? { content: defaultContent };
+      llmCalls++;
+      return json({ choices: [{ message: { content: reply.content }, finish_reason: reply.finishReason ?? "stop" }], usage: { prompt_tokens: 1000, completion_tokens: 800 } });
     }
     if (url === "https://treg.to/auth/me") {
       return json({ org: "kibele", role: "owner", email: "hidden@example.com" });
@@ -273,6 +284,36 @@ describe("trend research", () => {
     expect(report.ideas).toHaveLength(2);
     expect(report.warnings.join(" ")).toMatch(/Trending hashtags failed/);
     expect(report.costs.tregUsd).toBeCloseTo(0.002, 7);
+  });
+
+  it("recovers ideas when the model's JSON is missing a comma between objects", async () => {
+    const missingComma = `{"ideas": [${JSON.stringify(idea())}\n${JSON.stringify(idea({ title: "Second idea", hashtags: ["coffee"] }))}]}`;
+    const { calls } = mockNetwork({ llm: () => ({ content: missingComma }) });
+    const report = await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    expect(report.ideas.map((i) => i.title)).toEqual(["Coffee house conspiracy", "Second idea"]);
+    expect(report.warnings).toEqual([]);
+    // Salvaged locally instead of paying for another model call.
+    expect(calls.filter((c) => c.url.includes("openrouter.ai"))).toHaveLength(1);
+  });
+
+  it("retries with a larger token budget when the model is cut off mid-JSON", async () => {
+    const full = JSON.stringify({ ideas: [idea(), idea({ title: "Second idea", hashtags: ["coffee"] })] });
+    const cut = full.slice(0, full.indexOf('"callToAction"'));
+    const { calls } = mockNetwork({ llm: (i) => (i === 0 ? { content: cut, finishReason: "length" } : { content: full }) });
+    const report = await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    expect(report.ideas).toHaveLength(2);
+    expect(report.warnings).toEqual([]);
+    const llmCalls = calls.filter((c) => c.url.includes("openrouter.ai")) as { body: { max_tokens: number } }[];
+    expect(llmCalls).toHaveLength(2);
+    expect(llmCalls[0].body.max_tokens).toBe(6000);
+    expect(llmCalls[1].body.max_tokens).toBe(12000);
+  });
+
+  it("keeps complete ideas from a response cut off mid-idea and drops the half-written one", () => {
+    const text = `{"ideas": [${JSON.stringify(idea())}, {"title": "Half-written idea", "hook": "This never finished`;
+    const out = parseVideoIdeasLoose(text);
+    expect(out?.ideas.map((i) => i.title)).toEqual(["Coffee house conspiracy"]);
+    expect(parseVideoIdeasLoose("not json at all")).toBeNull();
   });
 
   it("returns the signals with a warning when idea generation fails", async () => {

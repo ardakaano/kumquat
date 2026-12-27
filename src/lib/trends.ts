@@ -168,18 +168,20 @@ export function parseSearchVideos(data: unknown): TrendVideo[] {
     const r = rec(item);
     if (!r) continue;
     const aweme = rec(r.aweme_info) ?? rec(r.awemeInfo) ?? r;
-    const title = str(aweme.desc ?? aweme.title ?? aweme.caption ?? aweme.text ?? aweme.content ?? r.desc ?? r.title ?? r.caption ?? r.text);
+    const title = str(
+      aweme.description ?? aweme.desc ?? aweme.title ?? aweme.caption ?? aweme.text ?? aweme.content ?? r.description ?? r.desc ?? r.title ?? r.caption ?? r.text,
+    );
     if (!title) continue;
     const stats = rec(aweme.statistics ?? aweme.stats ?? r.statistics ?? r.stats) ?? aweme;
     const author = authorFrom(aweme) ?? authorFrom(r);
     const direct = httpUrl(aweme.share_url ?? aweme.url ?? aweme.web_url ?? aweme.link ?? r.share_url ?? r.url ?? r.web_url ?? r.link);
-    const id = str(aweme.aweme_id ?? aweme.id ?? r.aweme_id ?? r.id);
+    const id = str(aweme.aweme_id ?? aweme.id ?? r.aweme_id ?? r.post_id ?? r.id);
     const url = direct ?? (id && /^\d+$/.test(id) ? `https://www.tiktok.com/video/${id}` : null);
     out.push({
       title: title.slice(0, 220),
       author,
       url,
-      views: num(stats.play_count ?? stats.playCount ?? stats.views ?? stats.view_count ?? r.play_count ?? r.views),
+      views: num(stats.play_count ?? stats.playCount ?? stats.plays ?? stats.views ?? stats.view_count ?? r.play_count ?? r.plays ?? r.views),
       likes: num(stats.digg_count ?? stats.diggCount ?? stats.likes ?? stats.like_count ?? r.likes),
       hashtags: extractHashtags(title, aweme),
     });

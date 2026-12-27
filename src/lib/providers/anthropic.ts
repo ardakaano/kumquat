@@ -279,7 +279,7 @@ export class AnthropicScriptProvider implements ScriptProvider {
       const msg = await this.client().messages.parse(
         {
           model: this.model,
-          max_tokens: 4000,
+          max_tokens: 6000,
           system: trendIdeasSystemPrompt(req.language, count),
           messages: [{ role: "user", content: trendIdeasUserPayload(req.signals) }],
           output_config: { format: zodOutputFormat(VideoIdeasResponseSchema) },
@@ -287,7 +287,10 @@ export class AnthropicScriptProvider implements ScriptProvider {
         { signal: req.signal },
       );
       const out = msg.parsed_output;
-      if (!out) throw new ProviderError("Claude returned no trend ideas.", "anthropic", "bad_request");
+      if (!out) {
+        if (msg.stop_reason === "max_tokens") throw new ProviderError("Claude ran out of output tokens before the trend ideas were complete. Try again or switch to a model with a larger output limit.", "anthropic", "bad_request");
+        throw new ProviderError("Claude returned no trend ideas.", "anthropic", "bad_request");
+      }
       return { ideas: out.ideas, usage: this.usage(msg.usage) };
     } catch (e) {
       throw toProviderError(e);
