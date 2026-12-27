@@ -118,7 +118,7 @@ function KeyField({ name, set, usedFor, onChanged }: { name: string; set: boolea
       >
         <Input
           type="password"
-          name={`frameflow-${name}`}
+          name={`kumquat-${name}`}
           autoComplete="off"
           spellCheck={false}
           value={value}

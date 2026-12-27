@@ -1,7 +1,31 @@
 {
-  "name": "frameflow",
+  "name": "kumquat",
   "version": "0.1.0",
   "private": true,
+  "description": "Local-first editorial video studio: turns a script, topic, document, article or your own recording into a finished short-form video.",
+  "license": "MIT",
+  "author": "Arda Kaan Özcan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ardakaano/kumquat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ardakaano/kumquat/issues"
+  },
+  "homepage": "https://github.com/ardakaano/kumquat#readme",
+  "keywords": [
+    "video",
+    "video-editing",
+    "remotion",
+    "nextjs",
+    "local-first",
+    "short-form-video",
+    "faceless-video",
+    "text-to-video"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs dev",
     "dev:web": "next dev -H 127.0.0.1",
@@ -9,7 +33,7 @@
     "build": "next build",
     "start": "node scripts/dev.mjs start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

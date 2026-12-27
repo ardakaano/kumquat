@@ -58,7 +58,7 @@ export type StyleInput = z.input<typeof StyleInputSchema>;
 
 const ALIASES: Record<string, string> = { promptScaffold: "prompt", negativePrompt: "negative", motionDefaults: "motion", description: "tagline" };
 /** Fields of an exported preset that are not inputs; silently dropped on import. */
-const EXPORT_ONLY = new Set(["custom", "source", "createdAt", "updatedAt", "$schema", "frameflowStyle"]);
+const EXPORT_ONLY = new Set(["custom", "source", "createdAt", "updatedAt", "$schema", "kumquatStyle"]);
 const KNOWN = new Set(Object.keys(StyleInputSchema.shape));
 
 export class StyleInputError extends Error {
@@ -159,7 +159,7 @@ export function normalizeStyleInput(
 /** The shareable JSON form of a style (what “Export” downloads and “Import” accepts). */
 export function styleToJson(p: StylePreset) {
   return {
-    frameflowStyle: 1,
+    kumquatStyle: 1,
     name: p.name,
     tagline: p.tagline,
     basedOn: p.basedOn ?? (isBuiltinStyle(p.id) ? p.id : undefined),

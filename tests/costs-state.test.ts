@@ -64,7 +64,7 @@ describe("the illustration model is chosen per project", () => {
     expect(dear.unitPriceUsd).toBe(0.08);
     expect(dear.totalUsd).toBeCloseTo(0.16, 5);
   });
-  it("per-megapixel models are priced at the size Frameflow requests", () => {
+  it("per-megapixel models are priced at the size Kumquat requests", () => {
     expect(imageCostPerImageUsd("fal-ai/flux/dev", 0.5)).toBeCloseTo(0.059, 3);
     expect(imageCostPerImageUsd("openai/gpt-image-2.5/flare/text-to-image", 0.5)).toBe(0.016);
   });

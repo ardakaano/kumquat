@@ -21,7 +21,7 @@ import { SANS, loadFonts } from "./fonts";
 const ease = Easing.bezier(0.45, 0.05, 0.3, 1);
 
 function useFonts(baseUrl: string) {
-  const [handle] = useState(() => delayRender("Loading Frameflow fonts"));
+  const [handle] = useState(() => delayRender("Loading Kumquat fonts"));
   useEffect(() => {
     let alive = true;
     loadFonts(baseUrl)
@@ -272,7 +272,7 @@ export const SafeAreaGuides: React.FC<{ width: number; height: number }> = ({ wi
   );
 };
 
-export const Frameflow: React.FC<RenderProps> = (props) => {
+export const Kumquat: React.FC<RenderProps> = (props) => {
   // user-added styles travel with the props; the renderer has no database
   registerStyles(props.styles);
   useFonts(props.baseUrl);

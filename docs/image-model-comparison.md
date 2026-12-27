@@ -26,8 +26,8 @@ Default image model: **Recraft V4.1 Flash**. It is about 8× cheaper than FLUX.1
 - Recraft returns 768×1344 whatever size is requested, so a 1080×1920 video upscales it about 1.4× (more during zoom). Engraving lines stay readable but are a little softer than a native 1024×1792 image. Seedream Flash is the sharper choice if that matters.
 - Only the engraving style was compared. Halftone, risograph and flat-minimal were not tested.
 - Recraft takes no seed and no negative prompt, so the "avoid" list is folded into the prompt and "regenerate this scene" gives a new variation by simply asking again.
-- Frameflow reads each model's public input schema and sends only the fields it declares, so adding another fal model is a Settings change (custom model ID) when it uses the common fields.
+- Kumquat reads each model's public input schema and sends only the fields it declares, so adding another fal model is a Settings change (custom model ID) when it uses the common fields.
 
 ## GPT Image 2.5 pricing (fal's published table, 10 Sep 2026)
 
-Flare and Sunburst cost the same; Sunburst is slower. The price depends on quality and size. Text to image, 1024×1536 portrait: **low $0.0048, medium $0.0104, high $0.0413** (fal's default is high). xhigh is about $0.074 and max about $0.165. Frameflow generates at 1152×2048 (about 1.5× the pixels) and pins medium, so about $0.016 per image, roughly $0.23 for a 15-scene video (low about $0.11, high about $0.93).
+Flare and Sunburst cost the same; Sunburst is slower. The price depends on quality and size. Text to image, 1024×1536 portrait: **low $0.0048, medium $0.0104, high $0.0413** (fal's default is high). xhigh is about $0.074 and max about $0.165. Kumquat generates at 1152×2048 (about 1.5× the pixels) and pins medium, so about $0.016 per image, roughly $0.23 for a 15-scene video (low about $0.11, high about $0.93).

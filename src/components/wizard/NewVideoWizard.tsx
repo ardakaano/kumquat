@@ -47,10 +47,10 @@ import { CAPTION_STYLES, type AppSettings, type CaptionLook, type CaptionStyle, 
 const STEPS = ["Mode", "Source", "Settings", "Illustrations", "Script", "Storyboard"] as const;
 
 const MODES: { id: InputMode; icon: typeof FileText; title: string; blurb: string; badge?: string }[] = [
-  { id: "script", icon: FileText, title: "Script to Video", blurb: "Paste a finished script. It stays word for word; Frameflow only splits it into scenes and writes visual directions.", badge: "Start here" },
+  { id: "script", icon: FileText, title: "Script to Video", blurb: "Paste a finished script. It stays word for word; Kumquat only splits it into scenes and writes visual directions.", badge: "Start here" },
   { id: "topic", icon: Lightbulb, title: "Topic to Video", blurb: "Give a topic and angle. Claude drafts the narration, optionally researching with sources you can verify." },
   { id: "document", icon: FileUp, title: "Document to Video", blurb: "Upload .md, .txt, .pdf or .docx. You review an editable narration draft before anything is spoken." },
-  { id: "url", icon: Globe, title: "URL to Video", blurb: "Paste a public article link. Frameflow extracts the text, never bypasses paywalls, and drafts narration for approval." },
+  { id: "url", icon: Globe, title: "URL to Video", blurb: "Paste a public article, YouTube, Instagram Reels or TikTok link. Kumquat extracts the text, never bypasses paywalls, and drafts narration for approval." },
   { id: "audio", icon: AudioLines, title: "Audio to Video", blurb: "Bring your own .mp3 or .wav. Your recording is used as-is: no synthetic narration is generated." },
 ];
 
@@ -600,7 +600,7 @@ export function NewVideoWizard() {
                   <div>
                     <div className="flex items-center gap-2 text-[14px] font-medium">{f.keepScript ? <Lock className="size-3.5 text-primary" /> : <LockOpen className="size-3.5 text-warning" />} Keep Original Script</div>
                     <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-                      {f.keepScript ? "On. No paraphrasing, shortening or rewriting of the spoken text. Frameflow only splits it into scenes and writes visual directions." : "Off. You can edit the narration directly in the next steps. Polish and fit tools still show a diff before anything changes."}
+                      {f.keepScript ? "On. No paraphrasing, shortening or rewriting of the spoken text. Kumquat only splits it into scenes and writes visual directions." : "Off. You can edit the narration directly in the next steps. Polish and fit tools still show a diff before anything changes."}
                     </p>
                   </div>
                 </div>
@@ -618,7 +618,7 @@ export function NewVideoWizard() {
                   <Switch checked={f.research} onCheckedChange={(v) => upd({ research: v })} aria-label="Research with web search" className="mt-0.5" />
                   <div>
                     <div className="text-[14px] font-medium">Research with web search</div>
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">Claude searches the web and the script cites only sources it actually found. Claims it cannot verify are flagged for you to approve or edit. Frameflow never invents citations.</p>
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">Claude searches the web and the script cites only sources it actually found. Claims it cannot verify are flagged for you to approve or edit. Kumquat never invents citations.</p>
                   </div>
                 </div>
                 {keyMissing ? <Note tone="warn" >Topic to Video writes with Claude and needs <span className="font-mono">ANTHROPIC_API_KEY</span> in .env. Without it, use Script to Video and paste your own script.</Note> : null}
@@ -647,10 +647,10 @@ export function NewVideoWizard() {
 
             {f.mode === "url" ? (
               <div className="space-y-4">
-                <Field label="Article URL" htmlFor="url" hint="Public pages only. Frameflow respects robots.txt and never tries to bypass paywalls or logins.">
+                <Field label="URL" htmlFor="url" hint="Public pages, YouTube, Instagram Reels and TikTok links. Kumquat respects robots.txt and never tries to bypass paywalls or logins.">
                   <div className="flex gap-2">
                     <Input id="url" value={f.url} onChange={(e) => upd({ url: e.target.value })} placeholder="https://…" className="h-10" onKeyDown={(e) => e.key === "Enter" && f.url.trim() && fetchUrl()} />
-                    <Button onClick={fetchUrl} disabled={!f.url.trim() || busy === "fetch-url"} className="h-10">{busy === "fetch-url" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : null} Fetch article</Button>
+                    <Button onClick={fetchUrl} disabled={!f.url.trim() || busy === "fetch-url"} className="h-10">{busy === "fetch-url" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : null} Fetch content</Button>
                   </div>
                 </Field>
                 {p?.source.extractedText && p.source.url ? (
@@ -675,7 +675,7 @@ export function NewVideoWizard() {
 
             {f.mode === "audio" ? (
               <div className="space-y-5">
-                <Note>Your recording is authoritative: Frameflow does <b className="text-foreground">not</b> call ElevenLabs for narration, and the video is exactly as long as your audio.</Note>
+                <Note>Your recording is authoritative: Kumquat does <b className="text-foreground">not</b> call ElevenLabs for narration, and the video is exactly as long as your audio.</Note>
                 {!p?.source.audioAssetId ? (
                   <Dropzone accept=".mp3,.wav,audio/mpeg,audio/wav" busy={busy === "upload-audio"} onFile={(file) => uploadFile("audio", file)} title="Choose an .mp3 or .wav, or drop it here" hint="Up to 5 minutes. The file stays on this Mac." icon={<AudioLines className="size-7" strokeWidth={1.5} />} />
                 ) : (
@@ -816,7 +816,7 @@ export function NewVideoWizard() {
             ) : (
               <section aria-labelledby="img-h" className="space-y-3">
                 <h2 id="img-h" className="text-[14px] font-semibold">Illustration model <span className="font-normal text-warning">· required</span></h2>
-                <p className="max-w-2xl text-[12.5px] text-muted-foreground">Prices are per image at the size Frameflow requests. Roughly {approxSceneCount(f.targetSeconds)} scenes are expected for {f.targetSeconds} seconds; the real count is known after the storyboard.</p>
+                <p className="max-w-2xl text-[12.5px] text-muted-foreground">Prices are per image at the size Kumquat requests. Roughly {approxSceneCount(f.targetSeconds)} scenes are expected for {f.targetSeconds} seconds; the real count is known after the storyboard.</p>
                 <ImageModelPicker
                   value={f.imageModel}
                   confirmed={f.imageModelConfirmed}
@@ -848,7 +848,7 @@ export function NewVideoWizard() {
                     {f.mode === "topic"
                       ? "Claude will write about “" + f.topic + "” in " + (f.language === "tr" ? "Turkish" : "English") + (f.research ? ", researching the web first." : ".") + " You approve the text before any narration is generated."
                       : p.demo || !health?.keys.anthropic
-                        ? "No Claude key is available, so Frameflow will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely."
+                        ? "No Claude key is available, so Kumquat will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely."
                         : "Claude will turn the source into a spoken script of about the target length. The source stays separate from the narration, and you approve the result."}
                   </p>
                   <Button onClick={draftNow} disabled={busy === "draft"}>{busy === "draft" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Wand2 data-icon="inline-start" />} {busy === "draft" ? "Drafting…" : "Draft narration"}</Button>

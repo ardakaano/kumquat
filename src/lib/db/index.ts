@@ -193,10 +193,10 @@ function migrate(db: DB) {
   }
 }
 
-const g = globalThis as unknown as { __frameflowDb?: DB; __frameflowDbPath?: string };
+const g = globalThis as unknown as { __kumquatDb?: DB; __kumquatDbPath?: string };
 
 export function getDb(): DB {
-  if (g.__frameflowDb && g.__frameflowDbPath === DB_PATH) return g.__frameflowDb;
+  if (g.__kumquatDb && g.__kumquatDbPath === DB_PATH) return g.__kumquatDb;
   ensureDataDirs();
   const db = new sqlite.DatabaseSync(DB_PATH);
   db.exec("PRAGMA journal_mode = WAL");
@@ -204,8 +204,8 @@ export function getDb(): DB {
   db.exec("PRAGMA foreign_keys = ON");
   db.exec("PRAGMA synchronous = NORMAL");
   migrate(db);
-  g.__frameflowDb = db;
-  g.__frameflowDbPath = DB_PATH;
+  g.__kumquatDb = db;
+  g.__kumquatDbPath = DB_PATH;
   return db;
 }
 

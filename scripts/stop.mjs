@@ -18,5 +18,5 @@ try {
 } catch {
   console.log(`Nothing is listening on :${port}`);
 }
-const lock = path.resolve(process.cwd(), process.env.FRAMEFLOW_DATA_DIR ?? "data", "worker.pid");
+const lock = path.resolve(process.cwd(), process.env.KUMQUAT_DATA_DIR ?? "data", "worker.pid");
 if (fs.existsSync(lock)) killPid(Number(fs.readFileSync(lock, "utf8")), "worker");

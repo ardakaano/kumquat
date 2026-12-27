@@ -1,5 +1,5 @@
 /**
- * Creates "Frameflow.app" (default: on the Desktop). Double-click it to start Frameflow locally
+ * Creates "Kumquat.app" (default: on the Desktop). Double-click it to start Kumquat locally
  * (web UI + worker) and open it in your browser. Re-run `npm run install:launcher` after moving the repo.
  */
 import { execFileSync } from "node:child_process";
@@ -10,7 +10,7 @@ import sharp from "sharp";
 
 const repo = process.cwd();
 const target = path.resolve(process.argv[2] ?? path.join(os.homedir(), "Desktop"));
-const app = path.join(target, "Frameflow.app");
+const app = path.join(target, "Kumquat.app");
 const port = process.env.PORT ?? "3000";
 const nodeDir = path.dirname(process.execPath);
 
@@ -33,7 +33,7 @@ const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="10
 </svg>`;
 
 async function makeIcns(resources: string) {
-  const iconset = path.join(os.tmpdir(), `frameflow-${process.pid}.iconset`);
+  const iconset = path.join(os.tmpdir(), `kumquat-${process.pid}.iconset`);
   fs.rmSync(iconset, { recursive: true, force: true });
   fs.mkdirSync(iconset, { recursive: true });
   const sizes: [number, string][] = [
@@ -50,7 +50,7 @@ async function makeIcns(resources: string) {
 }
 
 const launcher = `#!/bin/bash
-# Frameflow launcher: starts the local web UI and worker if needed, then opens the browser.
+# Kumquat launcher: starts the local web UI and worker if needed, then opens the browser.
 APP_DIR="${repo}"
 PORT="${port}"
 URL="http://127.0.0.1:$PORT"
@@ -58,10 +58,10 @@ LOG_DIR="$APP_DIR/data/logs"
 mkdir -p "$LOG_DIR"
 
 # GUI-launched apps get a minimal PATH; add the node that installed this launcher plus common locations.
-export PATH="${nodeDir}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PATH="${nodeDir}:/Library/Frameworks/Python.framework/Versions/3.12/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
-notify() { /usr/bin/osascript -e "display notification \\"$1\\" with title \\"Frameflow\\"" >/dev/null 2>&1; }
-alert()  { /usr/bin/osascript -e "display alert \\"Frameflow\\" message \\"$1\\"" >/dev/null 2>&1; }
+notify() { /usr/bin/osascript -e "display notification \\"$1\\" with title \\"Kumquat\\"" >/dev/null 2>&1; }
+alert()  { /usr/bin/osascript -e "display alert \\"Kumquat\\" message \\"$1\\"" >/dev/null 2>&1; }
 
 health() { /usr/bin/curl -fsS -m 3 "$URL/api/health" 2>/dev/null; }
 
@@ -72,7 +72,7 @@ fi
 
 H="$(health)"
 if [ -n "$H" ] && echo "$H" | /usr/bin/grep -q '"dataDir"'; then
-  # Frameflow web is already up. Make sure the worker is too.
+  # Kumquat web is already up. Make sure the worker is too.
   if ! echo "$H" | /usr/bin/grep -q '"worker":{"alive":true'; then
     cd "$APP_DIR" && nohup npm run worker >> "$LOG_DIR/worker.log" 2>&1 &
   fi
@@ -81,11 +81,11 @@ if [ -n "$H" ] && echo "$H" | /usr/bin/grep -q '"dataDir"'; then
 fi
 
 if /usr/sbin/lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
-  alert "Port $PORT is used by another program. Quit it, or start Frameflow on another port with: PORT=3210 npm run dev"
+  alert "Port $PORT is used by another program. Quit it, or start Kumquat on another port with: PORT=3210 npm run dev"
   exit 1
 fi
 
-notify "Starting Frameflow…"
+notify "Starting Kumquat…"
 cd "$APP_DIR" && PORT="$PORT" nohup npm run dev >> "$LOG_DIR/app.log" 2>&1 &
 
 for i in $(seq 1 120); do
@@ -96,7 +96,7 @@ for i in $(seq 1 120); do
     exit 0
   fi
 done
-alert "Frameflow did not start within 2 minutes. See $LOG_DIR/app.log"
+alert "Kumquat did not start within 2 minutes. See $LOG_DIR/app.log"
 exit 1
 `;
 
@@ -104,12 +104,12 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Frameflow</string>
-  <key>CFBundleDisplayName</key><string>Frameflow</string>
-  <key>CFBundleIdentifier</key><string>app.frameflow.launcher</string>
+  <key>CFBundleName</key><string>Kumquat</string>
+  <key>CFBundleDisplayName</key><string>Kumquat</string>
+  <key>CFBundleIdentifier</key><string>app.kumquat.launcher</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleExecutable</key><string>Frameflow</string>
+  <key>CFBundleExecutable</key><string>Kumquat</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
@@ -127,8 +127,8 @@ async function main() {
   fs.mkdirSync(macos, { recursive: true });
   fs.mkdirSync(resources, { recursive: true });
   fs.writeFileSync(path.join(app, "Contents/Info.plist"), plist);
-  fs.writeFileSync(path.join(macos, "Frameflow"), launcher, { mode: 0o755 });
-  fs.chmodSync(path.join(macos, "Frameflow"), 0o755);
+  fs.writeFileSync(path.join(macos, "Kumquat"), launcher, { mode: 0o755 });
+  fs.chmodSync(path.join(macos, "Kumquat"), 0o755);
   await makeIcns(resources);
   // Ask Finder to refresh the icon cache for this bundle.
   fs.utimesSync(app, new Date(), new Date());

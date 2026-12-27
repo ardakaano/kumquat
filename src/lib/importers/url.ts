@@ -1,5 +1,9 @@
 import dns from "node:dns/promises";
 import net from "node:net";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { normalizeScript, countWords } from "@/shared/script";
@@ -40,7 +44,7 @@ async function assertPublicHost(url: URL) {
   if (addrs.some((a) => isPrivateIp(a.address))) throw new UrlImportError("Local and private addresses cannot be imported.");
 }
 
-const UA = "FrameflowBot/0.1 (+local article importer; respects robots.txt)";
+const UA = "KumquatBot/0.1 (+local article importer; respects robots.txt)";
 
 async function robotsAllows(url: URL, signal: AbortSignal): Promise<boolean> {
   try {
@@ -55,7 +59,7 @@ async function robotsAllows(url: URL, signal: AbortSignal): Promise<boolean> {
       const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
       if (!m) continue;
       const key = m[1].toLowerCase();
-      if (key === "user-agent") applies = m[2].trim() === "*" || /frameflow/i.test(m[2]);
+      if (key === "user-agent") applies = m[2].trim() === "*" || /kumquat/i.test(m[2]);
       else if (applies && key === "disallow" && m[2].trim()) disallow.push(m[2].trim());
       else if (applies && key === "allow" && m[2].trim()) allow.push(m[2].trim());
     }
@@ -67,12 +71,261 @@ async function robotsAllows(url: URL, signal: AbortSignal): Promise<boolean> {
   }
 }
 
-export async function fetchArticle(rawUrl: string): Promise<ExtractedUrl> {
+import { existsSync } from "node:fs";
+
+function resolveYtDlp(): string {
+  const candidates = [
+    process.env.YTDLP_PATH,
+    "/Library/Frameworks/Python.framework/Versions/3.12/bin/yt-dlp",
+    "/opt/homebrew/bin/yt-dlp",
+    "/usr/local/bin/yt-dlp",
+    "yt-dlp",
+  ].filter(Boolean) as string[];
+  for (const c of candidates) {
+    if (c === "yt-dlp") return c;
+    if (existsSync(c)) return c;
+  }
+  return "yt-dlp";
+}
+
+function isYouTubeHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^www\./, "");
+  return h === "youtube.com" || h === "youtu.be" || h === "m.youtube.com" || h.endsWith(".youtube.com") || h === "youtube-nocookie.com";
+}
+
+function isInstagramHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  return h === "instagram.com" || h === "instagr.am";
+}
+
+function isTikTokHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  return h === "tiktok.com" || h.endsWith(".tiktok.com");
+}
+
+function pickCaptionLang(available: string[], requested?: string): string | null {
+  if (!available.length) return null;
+  const req = (requested ?? "").toLowerCase().split("-")[0];
+  if (requested && available.includes(requested)) return requested;
+  if (requested) {
+    const found = available.find((k) => k.toLowerCase().startsWith(req));
+    if (found) return found;
+  }
+  if (available.includes("en")) return "en";
+  const enLike = available.find((k) => k.toLowerCase().startsWith("en"));
+  if (enLike) return enLike;
+  if (available.includes("tr")) return "tr";
+  const trLike = available.find((k) => k.toLowerCase().startsWith("tr"));
+  if (trLike) return trLike;
+  return available[0];
+}
+
+async function fetchYouTube(rawUrl: string, language?: string): Promise<ExtractedUrl> {
   let url: URL;
   try {
     url = new URL(rawUrl.trim());
   } catch {
     throw new UrlImportError("That does not look like a valid URL.", false);
+  }
+  await assertPublicHost(url);
+
+  let meta: Record<string, unknown>;
+  try {
+    const out = execFileSync(resolveYtDlp(), ["--dump-json", "--no-playlist", "--js-runtimes", "node", "--extractor-args", "youtube:player_client=android", url.toString()], {
+      timeout: 60000,
+      encoding: "utf8",
+      maxBuffer: 20 * 1024 * 1024,
+    });
+    meta = JSON.parse(out) as Record<string, unknown>;
+  } catch (e) {
+    throw new UrlImportError(`Could not read YouTube metadata: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  const title = String(meta.title ?? "").trim();
+  const description = String(meta.description ?? "").trim();
+  const auto = (meta.automatic_captions ?? {}) as Record<string, unknown>;
+  const subs = (meta.subtitles ?? {}) as Record<string, unknown>;
+  const available = [...new Set([...Object.keys(subs), ...Object.keys(auto)])];
+  const lang = pickCaptionLang(available, language);
+
+  const warnings: string[] = [];
+  let transcript = "";
+
+  if (lang) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kumquat-yt-"));
+    try {
+      execFileSync(
+        resolveYtDlp(),
+        [
+          "--skip-download",
+          "--write-subs",
+          "--write-auto-subs",
+          "--sub-format",
+          "json3",
+          "--sub-langs",
+          lang,
+          "--js-runtimes",
+          "node",
+          "--extractor-args",
+          "youtube:player_client=android",
+          "-o",
+          "%(id)s.%(ext)s",
+          url.toString(),
+        ],
+        { cwd: tmp, timeout: 120000, encoding: "utf8" },
+      );
+      const files = fs.readdirSync(tmp).filter((f) => f.endsWith(".json3"));
+      if (files.length) {
+        const data = JSON.parse(fs.readFileSync(path.join(tmp, files[0]), "utf8")) as { events?: Array<{ segs?: Array<{ utf8?: string }> }> };
+        const lines: string[] = [];
+        let prev = "";
+        for (const ev of data.events ?? []) {
+          const txt = (ev.segs ?? []).map((s) => s.utf8 ?? "").join("").replace(/\n/g, " ").trim();
+          if (!txt) continue;
+          if (txt === prev) continue;
+          if (prev && txt.startsWith(prev) && lines.length) {
+            lines[lines.length - 1] = txt;
+          } else {
+            lines.push(txt);
+          }
+          prev = txt;
+        }
+        transcript = normalizeScript(lines.join(" "));
+      } else {
+        warnings.push("Caption download produced no file; using description only.");
+      }
+    } catch {
+      warnings.push("Could not download captions; using description only.");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  } else {
+    warnings.push("No captions available for this video; using title and description only.");
+  }
+
+  let text = transcript || description || title;
+  text = normalizeScript(text);
+  if (!transcript) warnings.push("Transcript unavailable; the generated script will be based on the video description.");
+  const words = countWords(text);
+  if (words < 40) warnings.push("Very little text was extracted; paste a transcript manually if needed.");
+
+  return {
+    url: url.toString(),
+    title,
+    text,
+    excerpt: (transcript || description).slice(0, 280).trim(),
+    words,
+    warnings,
+  };
+}
+
+async function fetchSocialVideo(rawUrl: string, language?: string): Promise<ExtractedUrl> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    throw new UrlImportError("That does not look like a valid URL.", false);
+  }
+  await assertPublicHost(url);
+
+  let meta: Record<string, unknown>;
+  try {
+    const out = execFileSync(resolveYtDlp(), ["--dump-json", "--no-playlist", url.toString()], {
+      timeout: 60000,
+      encoding: "utf8",
+      maxBuffer: 20 * 1024 * 1024,
+    });
+    meta = JSON.parse(out) as Record<string, unknown>;
+  } catch (e) {
+    throw new UrlImportError(`Could not read video metadata: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  const title = String(meta.title ?? "").trim();
+  const description = String(meta.description ?? "").trim();
+  const auto = (meta.automatic_captions ?? {}) as Record<string, unknown>;
+  const subs = (meta.subtitles ?? {}) as Record<string, unknown>;
+  const available = [...new Set([...Object.keys(subs), ...Object.keys(auto)])];
+  const lang = pickCaptionLang(available, language);
+
+  const warnings: string[] = [];
+  let transcript = "";
+
+  if (lang) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kumquat-social-"));
+    try {
+      execFileSync(
+        resolveYtDlp(),
+        [
+          "--skip-download",
+          "--write-subs",
+          "--write-auto-subs",
+          "--sub-format",
+          "json3",
+          "--sub-langs",
+          lang,
+          "-o",
+          "%(id)s.%(ext)s",
+          url.toString(),
+        ],
+        { cwd: tmp, timeout: 120000, encoding: "utf8" },
+      );
+      const files = fs.readdirSync(tmp).filter((f) => f.endsWith(".json3"));
+      if (files.length) {
+        const data = JSON.parse(fs.readFileSync(path.join(tmp, files[0]), "utf8")) as { events?: Array<{ segs?: Array<{ utf8?: string }> }> };
+        const lines: string[] = [];
+        let prev = "";
+        for (const ev of data.events ?? []) {
+          const txt = (ev.segs ?? []).map((s) => s.utf8 ?? "").join("").replace(/\\n/g, " ").trim();
+          if (!txt) continue;
+          if (txt === prev) continue;
+          if (prev && txt.startsWith(prev) && lines.length) {
+            lines[lines.length - 1] = txt;
+          } else {
+            lines.push(txt);
+          }
+          prev = txt;
+        }
+        transcript = normalizeScript(lines.join(" "));
+      } else {
+        warnings.push("Caption download produced no file; using the video description only.");
+      }
+    } catch {
+      warnings.push("Could not download captions; using the video description only.");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  } else {
+    warnings.push("No captions available for this video; using the video description only.");
+  }
+
+  let text = transcript || description || title;
+  text = normalizeScript(text);
+  if (!transcript) warnings.push("Transcript unavailable; the generated script will be based on the video description.");
+  const words = countWords(text);
+  if (words < 40) warnings.push("Very little text was extracted; paste a transcript manually if needed.");
+
+  return {
+    url: url.toString(),
+    title,
+    text,
+    excerpt: (transcript || description).slice(0, 280).trim(),
+    words,
+    warnings,
+  };
+}
+
+export async function fetchArticle(rawUrl: string, language?: string): Promise<ExtractedUrl> {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    throw new UrlImportError("That does not look like a valid URL.", false);
+  }
+  if (isYouTubeHost(url.hostname)) {
+    return fetchYouTube(rawUrl, language);
+  }
+  if (isInstagramHost(url.hostname) || isTikTokHost(url.hostname)) {
+    return fetchSocialVideo(rawUrl, language);
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
@@ -93,7 +346,7 @@ export async function fetchArticle(rawUrl: string): Promise<ExtractedUrl> {
     }
     if (!res) throw new UrlImportError("No response from the site.");
     if (res.status === 401 || res.status === 402 || res.status === 403) {
-      throw new UrlImportError(`The site restricts access to this page (HTTP ${res.status}). Frameflow does not bypass paywalls or logins. Paste the text manually instead.`);
+      throw new UrlImportError(`The site restricts access to this page (HTTP ${res.status}). Kumquat does not bypass paywalls or logins. Paste the text manually instead.`);
     }
     if (!res.ok) throw new UrlImportError(`The site responded with HTTP ${res.status}.`);
     const type = res.headers.get("content-type") ?? "";

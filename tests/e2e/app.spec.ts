@@ -340,8 +340,10 @@ test("settings: keys are entered in masked fields and never shown back", async (
 
 test("batch CSV preview shows per-row cost and refuses unsupported modes", async ({ page }) => {
   await page.goto("/new/batch");
+  // Per-row demo=false keeps the preview in live mode (so the illustration-model gate appears)
+  // while the page-level DEMO switch stays on, keeping the voice picker offline for tests.
   await page.getByRole("textbox", { name: "CSV" }).fill(
-    'title,mode,source_or_text,language,style,duration_seconds\n"One",script,"In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe.",en,sketchy-halftone,30\nTwo,document,report.pdf,en,minimal-illustrated,45\n',
+    'title,mode,source_or_text,language,style,duration_seconds,demo\n"One",script,"In the 1450s a goldsmith in Mainz built a machine that copied words faster than any scribe.",en,sketchy-halftone,30,false\nTwo,document,report.pdf,en,minimal-illustrated,45,false\n',
   );
   await expect(page.getByText(/Mode “document” needs a file upload/)).toBeVisible();
   await expect(page.getByRole("cell", { name: "One", exact: true })).toBeVisible();

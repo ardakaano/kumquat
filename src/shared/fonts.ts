@@ -32,7 +32,7 @@ const fixed = (slug: string, weights: number[]): FontFile[] =>
     { file: `${slug}-latin-ext-${w}-normal.woff2`, range: LATIN_EXT, weight: String(w) },
   ]);
 
-/** Caption fonts bundled with Frameflow (SIL OFL). All cover Turkish (ı İ ğ ş ç ö ü). */
+/** Caption fonts bundled with Kumquat (SIL OFL). All cover Turkish (ı İ ğ ş ç ö ü). */
 export const FONTS: Record<CaptionFont, FontInfo> = {
   inter: { label: "Inter", family: "Inter", stack: 'Inter, -apple-system, "Helvetica Neue", Arial, sans-serif', weights: [400, 500, 600, 700, 800, 900], note: "Neutral, very readable sans.", files: variable("inter", 100, 900) },
   montserrat: { label: "Montserrat", family: "Montserrat", stack: 'Montserrat, Inter, Arial, sans-serif', weights: [400, 500, 600, 700, 800, 900], note: "Geometric and bold; the classic short-video look.", files: variable("montserrat", 100, 900) },

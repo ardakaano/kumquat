@@ -19,6 +19,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local runtime output and generated artifacts (git-ignored, never source):
+    "data/**",
+    "test-results/**",
+    "playwright-report/**",
+    "coverage/**",
+    ".vercel/**",
   ]),
 ]);
 

@@ -47,7 +47,7 @@ export const STEP_STATUSES = ["pending", "ready", "running", "stale", "failed"] 
 export type Language = (typeof LANGUAGES)[number];
 export type InputMode = (typeof INPUT_MODES)[number];
 export type Format = (typeof FORMATS)[number];
-/** The four styles that ship with Frameflow. */
+/** The four styles that ship with Kumquat. */
 export type BuiltinStyleId = (typeof STYLE_IDS)[number];
 /** A built-in style id or the id of a style the user added to the library. */
 export type StyleId = string;

@@ -2,8 +2,10 @@
 
 Short records of choices that shaped the build, with the reason and what would change them.
 
+A few notes refer to "the spec": the original build brief written before the code existed. It is not part of this repository; where it matters, the behaviour it asked for is described in the note itself.
+
 ### Local-first, two processes, SQLite
-A single Mac, one user. A web process plus a worker sharing SQLite (WAL) is the smallest thing that satisfies "never render in a request" and "resume after restart". No Redis or queue service. Revisit if it ever needs more than one machine.
+One local machine, one user. A web process plus a worker sharing SQLite (WAL) is the smallest thing that satisfies "never render in a request" and "resume after restart". No Redis or queue service. Revisit if it ever needs more than one machine.
 
 ### `node:sqlite` instead of `better-sqlite3`
 Built into Node 22+, no native compile, no prebuild mismatch on a very new Node (25). It is loaded with `process.getBuiltinModule` so Next's bundler never has to resolve it. Trade-off: the module is still marked experimental upstream.
@@ -40,16 +42,16 @@ While on, the script text is read-only everywhere (wizard, editor, API returns 4
 See architecture. It removes a whole class of "forgot to mark X stale" bugs and makes "regenerate only what changed" a simple hash comparison. Scene image seeds depend on the scene id (not its text), so splitting or editing words does not throw away art.
 
 ### DEMO mode is real, explicit and isolated
-Spec requires placeholder media only in explicit DEMO mode. DEMO uses the macOS `say` voice (real speech, per-scene so timing is measured) and procedural SVG art rasterised with sharp, burned with a small "DEMO ART" label. The registry gives DEMO projects only demo providers and refuses to give live projects demo fallbacks. Default is DEMO when any key is missing, shown as a switch with a plain-language explanation.
+Placeholder media is allowed only in explicit DEMO mode. DEMO uses the macOS `say` voice where available (real speech, per-scene so timing is measured; a synthetic tone elsewhere) and procedural SVG art rasterised with sharp, burned with a small "DEMO ART" label. The registry gives DEMO projects only demo providers and refuses to give live projects demo fallbacks. Default is DEMO when any key is missing, shown as a switch with a plain-language explanation.
 
 ### Voice models: configurable capabilities, safe defaults
-ElevenLabs keeps adding models. Tag support, alignment support and character limits live in Settings per model ID, not in code. `eleven_v4` is the default (documented to interpret audio tags, 10,000-character limit); `eleven_v3`, `eleven_v4_turbo`, `eleven_multilingual_v2` and `eleven_flash_v2_5` are pre-listed. **Alignment is off for v3/v4** because the documentation does not state that the timestamps endpoint accepts them; with it off Frameflow synthesises scene by scene, which gives measured scene boundaries and approximate word timing (flagged in the UI). Turn it on in Settings once verified on your plan. Models that do not interpret tags get them stripped before synthesis, never spoken. Transcription defaults to `scribe_v2` (`scribe_v1` is deprecated).
+ElevenLabs keeps adding models. Tag support, alignment support and character limits live in Settings per model ID, not in code. `eleven_v4` is the default (documented to interpret audio tags, 10,000-character limit); `eleven_v3`, `eleven_v4_turbo`, `eleven_multilingual_v2` and `eleven_flash_v2_5` are pre-listed. **Alignment is off for v3/v4** because the documentation does not state that the timestamps endpoint accepts them; with it off Kumquat synthesises scene by scene, which gives measured scene boundaries and approximate word timing (flagged in the UI). Turn it on in Settings once verified on your plan. Models that do not interpret tags get them stripped before synthesis, never spoken. Transcription defaults to `scribe_v2` (`scribe_v1` is deprecated).
 
 ### Captions come from timing, and say when they are approximate
 Captions, waveform markers and SRT all read one `words[]` array. When timing is only approximate (per-scene measurement, or a supplied recording without word timestamps) the UI says so and lets you nudge words by 50 ms steps; edits are recorded as `manual`.
 
 ### One Remotion composition, never per-job code
-`Frameflow` is driven by `RenderProps`. The same component powers the in-browser Player and the headless render, so preview and output cannot drift. Fonts and grain texture are bundled and loaded from a base URL so rendering works offline. The bundle is cached by a hash of `src/remotion` and `src/shared`.
+`Kumquat` is driven by `RenderProps`. The same component powers the in-browser Player and the headless render, so preview and output cannot drift. Fonts and grain texture are bundled and loaded from a base URL so rendering works offline. The bundle is cached by a hash of `src/remotion` and `src/shared`.
 
 ### Render assets over a loopback server
 Headless Chrome cannot read `file://` from an `http://` page. The worker serves project media on `127.0.0.1:<random>/<token>/…` for the duration of one render.
@@ -58,10 +60,10 @@ Headless Chrome cannot read `file://` from an `http://` page. The worker serves 
 The first demo came out at 591 MB. Measured causes: high-frequency grain baked into every image (4 MB PNGs) and a full-strength per-frame grain overlay. Removing the baked grain (images 0.75 MB) and making overlay grain a setting (default 0.2, CRF 23) gives ~26–36 MB for 40–45 s. Measured: no grain ≈ 10 MB, 40% ≈ 38 MB, 100% ≈ 83 MB.
 
 ### Default image model: Recraft V4.1 Flash
-After the first real run, FLUX.1 dev was about 80% of a video's cost ($0.059 per image at our size, confirmed from fal's pricing API) and the user found it unsatisfying. A bake-off of seven models on real scene prompts (see `docs/image-model-comparison.md`, images in `samples/`) found Recraft V4.1 Flash at $0.007 per image at least as good for engraving, with Recraft V4.1 and Seedream V5 Flash as the quality options. The adapter now reads each model's public OpenAPI input schema and sends only the fields it declares (Recraft has no seed or negative prompt; Nano Banana takes an aspect ratio instead of a pixel size; GPT Image would default to its costliest quality tier, so `quality` is pinned to medium). Settings offers a priced dropdown. Trade-off: Recraft outputs 768×1344, upscaled in the video.
+After the first real run, FLUX.1 dev was about 80% of a video's cost ($0.059 per image at our size, confirmed from fal's pricing API) and the output was unsatisfying. A bake-off of seven models on real scene prompts (see `docs/image-model-comparison.md`, images in `samples/`) found Recraft V4.1 Flash at $0.007 per image at least as good for engraving, with Recraft V4.1 and Seedream V5 Flash as the quality options. The adapter now reads each model's public OpenAPI input schema and sends only the fields it declares (Recraft has no seed or negative prompt; Nano Banana takes an aspect ratio instead of a pixel size; GPT Image would default to its costliest quality tier, so `quality` is pinned to medium). Settings offers a priced dropdown. Trade-off: Recraft outputs 768×1344, upscaled in the video.
 
 ### Image-to-video is not in this version
-The spec makes it optional, opt-in and budgeted. Every scene already gets 2.5D pan, zoom and drift for free. The fal adapter has an `animate()` method, but nothing in the pipeline or UI calls it, and Settings marks it reserved rather than pretending it works.
+Image-to-video is optional, opt-in and budgeted by design. Every scene already gets 2.5D pan, zoom and drift for free. The fal adapter has an `animate()` method, but nothing in the pipeline or UI calls it, and Settings marks it reserved rather than pretending it works.
 
 ### Provider adapters are small and injectable
 Each adapter takes `fetchImpl`/`subscribe`/`client` so tests run against mocked HTTP: no key, no spend. Errors are mapped to `auth | quota | rate_limit | timeout | content_policy | bad_request | server | network` with a retryable flag; only retryable errors are retried (bounded, exponential backoff with jitter). Anthropic output is schema-validated (`zodOutputFormat`), and a source URL is accepted only if it was actually returned by the search tool.
@@ -70,7 +72,7 @@ Each adapter takes `fetchImpl`/`subscribe`/`client` so tests run against mocked 
 Public pages only; DNS-resolved private addresses refused on every redirect; robots.txt honoured; 401/402/403 produce "paste the text instead" rather than any workaround.
 
 ### Batch: script rows run, other rows wait for approval
-Spec: "ask for editorial approval before narration is generated". So script rows start immediately; topic and URL rows draft narration and stop at `awaiting_script_approval`. Document and audio rows need uploads and are rejected from CSV with an explanation. Per-batch parallelism is enforced in the SQL claim; the batch ceiling is checked before each video starts.
+Editorial approval comes before narration is generated, so script rows start immediately; topic and URL rows draft narration and stop at `awaiting_script_approval`. Document and audio rows need uploads and are rejected from CSV with an explanation. Per-batch parallelism is enforced in the SQL claim; the batch ceiling is checked before each video starts.
 
 ### Replaced an unknown dependency
 The shadcn generator for this Next version added an npm package named `cn` for the class-merging helper. A two-line local `cn` (clsx + tailwind-merge) replaces it; one fewer unaudited dependency.
@@ -79,7 +81,7 @@ The shadcn generator for this Next version added an npm package named `cn` for t
 Per request, one typeface family: Inter for the interface, captions and title cards, bundled as local variable fonts (Latin and Latin-Extended, so Turkish İ ı ş ğ render correctly). JetBrains Mono for small metadata.
 
 ### Desktop launcher
-`Frameflow.app` is a tiny bundle that runs a shell script: reuse a running server, else start web + worker, wait for `/api/health`, open the browser. It does not copy the project; it points at this folder.
+`Kumquat.app` is a tiny bundle that runs a shell script: reuse a running server, else start web + worker, wait for `/api/health`, open the browser. It does not copy the project; it points at this folder.
 
 ### Lint
 `react-hooks/set-state-in-effect` is a warning, not an error: inputs mirror server data until edited, which the new React lint dislikes. A keyed-component refactor is listed in status.md.

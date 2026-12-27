@@ -53,7 +53,7 @@ function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Import styles from JSON</DialogTitle>
-          <DialogDescription>Paste one style, a list of styles, or a file exported from Frameflow. Only <span className="font-mono">name</span> and <span className="font-mono">prompt</span> are required; everything else follows <span className="font-mono">basedOn</span>. If anything is wrong, nothing is imported.</DialogDescription>
+          <DialogDescription>Paste one style, a list of styles, or a file exported from Kumquat. Only <span className="font-mono">name</span> and <span className="font-mono">prompt</span> are required; everything else follows <span className="font-mono">basedOn</span>. If anything is wrong, nothing is imported.</DialogDescription>
         </DialogHeader>
         <Textarea aria-label="Style JSON" value={text} onChange={(e) => setText(e.target.value)} rows={12} spellCheck={false} className="font-mono text-[12px]" placeholder={'{\n  "name": "Ottoman Miniature",\n  "prompt": "ottoman miniature painting, gold leaf, flat perspective, rich mineral pigments",\n  "basedOn": "vintage-engraving",\n  "palette": { "paper": "#F1E6CC", "ink": "#2A1E14", "accent": "#B0302A" }\n}'} />
         <div className="flex items-center gap-2">
@@ -158,7 +158,7 @@ function StyleCard({ s, onDelete }: { s: StyleRow; onDelete?: () => void }) {
           <Link href={`/new?style=${s.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Use in a new video <ArrowRight data-icon="inline-end" /></Link>
           {s.custom ? <Link href={`/styles/${s.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}><Pencil data-icon="inline-start" /> Edit</Link> : null}
           <Link href={`/styles/new?from=${s.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}><Copy data-icon="inline-start" /> {s.custom ? "Duplicate" : "Duplicate & edit"}</Link>
-          {s.custom ? <Button variant="ghost" size="sm" onClick={() => downloadJson(`${s.id}.frameflow-style.json`, styleToJson(s))}><Download data-icon="inline-start" /> Export</Button> : null}
+          {s.custom ? <Button variant="ghost" size="sm" onClick={() => downloadJson(`${s.id}.kumquat-style.json`, styleToJson(s))}><Download data-icon="inline-start" /> Export</Button> : null}
           {s.custom && onDelete ? <Button variant="ghost" size="sm" onClick={onDelete} aria-label={`Delete ${s.name}`}><Trash2 data-icon="inline-start" /> Delete</Button> : null}
         </div>
       </div>
@@ -185,7 +185,7 @@ export function StylesView() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setImporting(true)}><FileUp data-icon="inline-start" /> Import JSON</Button>
-            {custom.length ? <Button variant="outline" onClick={() => downloadJson("frameflow-styles.json", { styles: custom.map(styleToJson) })}><Download data-icon="inline-start" /> Export mine</Button> : null}
+            {custom.length ? <Button variant="outline" onClick={() => downloadJson("kumquat-styles.json", { styles: custom.map(styleToJson) })}><Download data-icon="inline-start" /> Export mine</Button> : null}
             <Link href="/styles/new" className={buttonVariants()}><Plus data-icon="inline-start" /> New style</Link>
           </div>
         }

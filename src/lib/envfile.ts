@@ -7,7 +7,7 @@ export const KEY_NAMES = ["ANTHROPIC_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY"] 
 export type KeyName = (typeof KEY_NAMES)[number];
 
 export function envFilePath() {
-  return process.env.FRAMEFLOW_ENV_FILE ? path.resolve(process.env.FRAMEFLOW_ENV_FILE) : path.resolve(/*turbopackIgnore: true*/ ROOT_DIR, ".env");
+  return process.env.KUMQUAT_ENV_FILE ? path.resolve(process.env.KUMQUAT_ENV_FILE) : path.resolve(/*turbopackIgnore: true*/ ROOT_DIR, ".env");
 }
 
 /** Provider keys are plain tokens. Anything else (spaces, quotes, newlines, #) would corrupt the .env file. */
@@ -31,15 +31,16 @@ export function readEnvKeys(file = envFilePath()): Partial<Record<KeyName, strin
 }
 
 /** Sets (string) or clears (null) keys in .env, keeping every other line, and applies them to this process now. */
-export function updateEnvKeys(updates: Partial<Record<KeyName, string | null>>, file = envFilePath()) {
+export function updateEnvValues<K extends string>(updates: Partial<Record<K, string | null>>, file = envFilePath()) {
   let text = "";
   try {
     text = fs.readFileSync(file, "utf8");
   } catch {
     text = "";
   }
-  for (const [name, value] of Object.entries(updates) as [KeyName, string | null | undefined][]) {
+  for (const [name, value] of Object.entries(updates) as [string, string | null | undefined][]) {
     if (value === undefined) continue;
+    if (!/^[A-Z][A-Z0-9_]*$/.test(name)) throw new Error(`Invalid environment variable name: ${name}`);
     const line = `${name}=${value ?? ""}`;
     const re = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name}[ \\t]*=.*$`, "m");
     text = re.test(text) ? text.replace(re, line) : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`;
@@ -51,4 +52,9 @@ export function updateEnvKeys(updates: Partial<Record<KeyName, string | null>>, 
   fs.writeFileSync(tmp, text, { mode: 0o600 });
   fs.renameSync(tmp, file);
   fs.chmodSync(file, 0o600);
+}
+
+/** Provider keys only. Kept as the narrow entry point used by the API-keys settings route. */
+export function updateEnvKeys(updates: Partial<Record<KeyName, string | null>>, file = envFilePath()) {
+  updateEnvValues(updates, file);
 }

@@ -86,7 +86,7 @@ export function ImageModelPicker({
             <Input aria-label="Custom fal model ID" value={isCustom ? value : custom} onChange={(e) => setCustom(e.target.value)} placeholder="fal-ai/…" className="h-9 font-mono text-[12.5px]" />
             <Button type="button" variant="secondary" disabled={custom.trim().length < 3} onClick={() => onChoose(custom.trim())}>Use this model</Button>
           </div>
-          <p className="text-muted-foreground">Its price is unknown here, so the estimate uses your Settings price of {money(fallbackUsd)} per image. Frameflow reads the model&apos;s public input fields and sends only the ones it declares.</p>
+          <p className="text-muted-foreground">Its price is unknown here, so the estimate uses your Settings price of {money(fallbackUsd)} per image. Kumquat reads the model&apos;s public input fields and sends only the ones it declares.</p>
           {isCustom ? <p className="inline-flex items-center gap-1.5 text-success"><Check className="size-3.5" /> Chosen: <span className="font-mono">{value}</span></p> : null}
         </div>
       </details>

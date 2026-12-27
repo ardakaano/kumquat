@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export const metadata: Metadata = {
-  title: { default: "Frameflow", template: "%s · Frameflow" },
+  title: { default: "Kumquat", template: "%s · Kumquat" },
   description: "From words to editorial films.",
 };
 

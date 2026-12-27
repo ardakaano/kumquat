@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem first, then the solution you have in mind. Check `docs/status.md` for what is intentionally not implemented yet.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What are you doing today, and where does it hurt?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should Kumquat do differently? If you have alternatives, list them too.
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Cost and privacy impact
+      description: Does this add a paid provider call, a new dependency, a network request, or change where user data is stored? (See "Every paid call is budget-guarded" in CONTRIBUTING.md.)
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Would you be willing to contribute this?
+      options:
+        - Yes, I can open a pull request
+        - Yes, with guidance
+        - No, I can only describe it
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition } from "remotion";
-import { Frameflow } from "./Frameflow";
+import { Kumquat } from "./Kumquat";
 import type { RenderProps } from "../shared/render";
 
 const defaults: RenderProps = {
@@ -23,8 +23,8 @@ const defaults: RenderProps = {
 
 export const RemotionRoot: React.FC = () => (
   <Composition
-    id="Frameflow"
-    component={Frameflow as unknown as React.FC<Record<string, unknown>>}
+    id="Kumquat"
+    component={Kumquat as unknown as React.FC<Record<string, unknown>>}
     durationInFrames={defaults.durationInFrames}
     fps={defaults.fps}
     width={defaults.width}

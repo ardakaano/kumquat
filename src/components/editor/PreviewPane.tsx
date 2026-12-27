@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/common/ui";
 import type { Bundle } from "@/components/common/types";
 import { Timeline } from "./Timeline";
-import { Frameflow } from "@/remotion/Frameflow";
+import { Kumquat } from "@/remotion/Kumquat";
 import { buildRenderProps } from "@/shared/render";
 import { formatDuration } from "@/shared/format";
 import { cn } from "@/lib/utils";
@@ -110,7 +110,7 @@ export function PreviewPane({
           >
             <Player
               ref={playerRef}
-              component={Frameflow as unknown as React.ComponentType<Record<string, unknown>>}
+              component={Kumquat as unknown as React.ComponentType<Record<string, unknown>>}
               inputProps={props as unknown as Record<string, unknown>}
               durationInFrames={props.durationInFrames}
               fps={props.fps}

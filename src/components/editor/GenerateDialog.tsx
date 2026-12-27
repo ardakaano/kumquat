@@ -128,7 +128,7 @@ export function GenerateDialog({ bundle, open, onClose, onConfirm, onBundle }: {
         {plan.missingKeys.length ? <ErrorNote>Missing credentials: <span className="font-mono">{plan.missingKeys.join(", ")}</span>. Add them to .env and restart, or switch the project to DEMO mode.</ErrorNote> : null}
         {plan.blockers.filter((b) => !(needsConfirm && /^(Confirm the content language|Choose and confirm the narration voice)/.test(b))).map((b) => <ErrorNote key={b}>{b}</ErrorNote>)}
         {error ? <ErrorNote>{error}</ErrorNote> : null}
-        {!bundle.worker.alive ? <Note tone="warn">The background worker is offline, so this will wait in the queue. Open Frameflow with the desktop icon or run <span className="font-mono">npm run dev</span>.</Note> : null}
+        {!bundle.worker.alive ? <Note tone="warn">The background worker is offline, so this will wait in the queue. Open Kumquat with the desktop icon or run <span className="font-mono">npm run dev</span>.</Note> : null}
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Not yet</Button>

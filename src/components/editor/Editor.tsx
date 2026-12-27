@@ -337,7 +337,7 @@ export function Editor({ projectId }: { projectId: string }) {
               {activeJob.cancelRequested ? <span className="text-[12px] text-warning">Cancelling…</span> : null}
             </div>
             <Bar value={activeJob.progress} className="mt-2.5" label="Generation progress" />
-            {activeJob.status === "queued" && !bundle.worker.alive ? <p className="mt-2 text-[12px] text-warning">The background worker is offline. Open Frameflow with the desktop icon or run <span className="font-mono">npm run dev</span>; the job will start as soon as it is running.</p> : null}
+            {activeJob.status === "queued" && !bundle.worker.alive ? <p className="mt-2 text-[12px] text-warning">The background worker is offline. Open Kumquat with the desktop icon or run <span className="font-mono">npm run dev</span>; the job will start as soon as it is running.</p> : null}
           </div>
         ) : null}
         {!activeJob && (project.status === "failed" || project.status === "paused") && project.error ? <ErrorNote><b>{project.status === "paused" ? "Paused at the spend ceiling." : "Generation failed."}</b> {project.error} <span className="text-foreground/70">Finished work is kept. Press Resume to continue with only what is missing.</span></ErrorNote> : null}

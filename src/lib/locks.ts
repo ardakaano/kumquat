@@ -1,6 +1,6 @@
 /** Serialises async work per key so two requests for the same project cannot interleave. */
-const g = globalThis as unknown as { __frameflowLocks?: Map<string, Promise<void>> };
-const chains = (g.__frameflowLocks ??= new Map<string, Promise<void>>());
+const g = globalThis as unknown as { __kumquatLocks?: Map<string, Promise<void>> };
+const chains = (g.__kumquatLocks ??= new Map<string, Promise<void>>());
 
 export async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const prev = chains.get(key) ?? Promise.resolve();

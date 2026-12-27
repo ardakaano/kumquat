@@ -405,7 +405,7 @@ export function StyleEditor({ id }: { id?: string }) {
           {error ? <ErrorNote className="whitespace-pre-line">{error}</ErrorNote> : null}
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={save} disabled={!result.preset || busy === "save"}>{busy === "save" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Save data-icon="inline-start" />} {id ? "Save changes" : "Add to library"}</Button>
-            {result.preset ? <Button variant="ghost" onClick={() => downloadJson(`${result.preset!.id}.frameflow-style.json`, styleToJson(result.preset!))}><Download data-icon="inline-start" /> Export JSON</Button> : null}
+            {result.preset ? <Button variant="ghost" onClick={() => downloadJson(`${result.preset!.id}.kumquat-style.json`, styleToJson(result.preset!))}><Download data-icon="inline-start" /> Export JSON</Button> : null}
             {id ? <Button variant="ghost" onClick={remove} disabled={busy === "delete"}><Trash2 data-icon="inline-start" /> Delete</Button> : null}
             <Link href="/styles" className={buttonVariants({ variant: "ghost" })}>Cancel</Link>
           </div>

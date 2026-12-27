@@ -137,7 +137,7 @@ export async function renderWithRemotion(ctx: JobContext, outPath: string, optio
       },
     });
     if (options.grainScale !== undefined) props.grainScale = options.grainScale;
-    const composition = await selectComposition({ serveUrl, id: "Frameflow", inputProps: props as unknown as Record<string, unknown>, logLevel: "warn" });
+    const composition = await selectComposition({ serveUrl, id: "Kumquat", inputProps: props as unknown as Record<string, unknown>, logLevel: "warn" });
     const concurrency = settings.output.renderConcurrency || Math.max(2, Math.floor(os.cpus().length * 0.6));
     ctx.log("info", `Rendering ${composition.durationInFrames} frames at ${composition.width}×${composition.height}, concurrency ${concurrency}`);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
@@ -150,7 +150,7 @@ export async function renderWithRemotion(ctx: JobContext, outPath: string, optio
       pixelFormat: "yuv420p",
       crf: options.crf ?? settings.output.crf,
       frameRange: options.frameRange ?? null,
-      chromiumOptions: { gl: options.gl ?? (process.env.FRAMEFLOW_GL as RenderOptions["gl"]) ?? "angle" },
+      chromiumOptions: { gl: options.gl ?? (process.env.KUMQUAT_GL as RenderOptions["gl"]) ?? "angle" },
       outputLocation: outPath,
       inputProps: props as unknown as Record<string, unknown>,
       concurrency,

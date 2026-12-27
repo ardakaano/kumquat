@@ -32,6 +32,6 @@ function shutdown(code = 0) {
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
 
-console.log(`Frameflow ${mode}: http://${host}:${port} (bound to ${host} only)`);
+console.log(`Kumquat ${mode}: http://${host}:${port} (bound to ${host} only)`);
 start("web", "npx", ["next", mode === "start" ? "start" : "dev", "-H", host, "-p", port]);
 start("worker", "npx", ["tsx", "src/worker/index.ts"]);

@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const ROOT_DIR = process.cwd();
-export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ ROOT_DIR, process.env.FRAMEFLOW_DATA_DIR ?? "data");
-export const DB_PATH = path.join(DATA_DIR, "frameflow.db");
+export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ ROOT_DIR, process.env.KUMQUAT_DATA_DIR ?? "data");
+export const DB_PATH = path.join(DATA_DIR, "kumquat.db");
 export const PROJECTS_DIR = path.join(DATA_DIR, "projects");
 export const BATCHES_DIR = path.join(DATA_DIR, "batches");
 export const CACHE_DIR = path.join(DATA_DIR, "cache");

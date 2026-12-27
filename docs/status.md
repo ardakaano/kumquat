@@ -1,24 +1,24 @@
 # Status: what is built, what is not, and what was actually verified
 
-Last full run: 17 Oct 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chrome for Playwright.
+Last full run: 27 Dec 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chrome for Playwright.
 
-**Read this first.** Everything that *generates* with a live provider (Claude, fal.ai, ElevenLabs) is verified against mocked HTTP only and has **never been run against the real services**; only free key checks were made (below). DEMO mode, rendering, validation, queueing, cancel/resume, import and the UI are verified for real. See "Not verified live" below.
+**Read this first.** This is a development snapshot from 17 Oct 2026. DEMO mode, rendering, validation, queueing, cancel/resume, import and the UI are verified for real. The Claude and ElevenLabs adapters have **never been run against the real services** — they were checked with mocked HTTP and free read-only key checks (below). fal.ai image generation was exercised live for the image-model comparison (see `docs/image-model-comparison.md` and "Image models" below). See "Not verified live" below.
 
 ## Verified results
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **155 passed**, 10 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Unit + integration (`npm test`) | **155 passed**, 10 files, ~35 s, isolated temp data dir (never touches your real `.env` or `data/`) |
 | Browser (`npm run test:e2e`, Chrome, 1280×800) | **12 passed** quick tests; with `E2E_GENERATE=1` **14 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Tests delete the projects they create |
 | `npm run typecheck` | clean |
-| `npm run lint` | 0 errors, 21 warnings (see Known issues) |
+| `npm run lint` | 0 errors, 27 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
 | Demo video, English | `samples/demo-en.mp4`: 27.5 MB, 44.01 s, 1080×1920, 30 fps, H.264 High + AAC 48 kHz, 1320/1320 frames, 11/11 validation checks |
 | Demo video, Türkçe | `samples/demo-tr.mp4`: 35.9 MB, 40.92 s, 1227/1227 frames, 11/11 checks, İ ı ş ğ ç ü render correctly |
 | Sample manifests and SRT | `samples/demo-*.manifest.json`, `samples/demo-*.srt` |
 | Cancel and resume, live | Render cancelled at 21 %; 10/10 scene images and narration kept; resume re-ran only assemble/render/validate/export (`audio: skipped`, `visuals: skipped`); video validated (`scripts/cancel-resume-check.ts`) |
 
-Demo render time: about 2 minutes on this machine for 44 s of video (8 cores, ANGLE GPU).
+Demo render time: about 2 minutes on the development machine for 44 s of video (8 cores, ANGLE GPU).
 
 ## Acceptance tests A to I
 
@@ -51,17 +51,17 @@ Demo render time: about 2 minutes on this machine for 44 s of video (8 cores, AN
 
 ## Real keys: what was checked without spending anything
 
-After the owner added keys, only free read-only calls were made:
+Once real keys were present, only free read-only calls were made:
 
 - Anthropic: key accepted, model `claude-sonnet-5-5` is available.
 - ElevenLabs: key accepted, `eleven_v4` is available for text to speech on the account's plan; voice list loads (23 English, 2 tagged Turkish; all voices are offered because v4 is multilingual).
-- fal.ai: cannot be checked for free; it is verified on the first illustration.
+- fal.ai: cannot be checked for free; it is verified on the first illustration (the model comparison below used it live).
 
-**No generation call has been made with any real key.** A first paid run is the real test of the adapters.
+**No Claude or ElevenLabs generation call has been made with a real key.** A first paid run is the real test of those adapters.
 
 ## Not verified live (generation calls)
 
-- Any call to Claude, fal.ai or ElevenLabs. Adapters are tested against mocked HTTP and the SDK's types; request shapes follow current documentation but a real run may need small adjustments (for example fal model-specific input fields).
+- Any call to Claude or ElevenLabs. Adapters are tested against mocked HTTP and the SDK's types; request shapes follow current documentation but a real run may need small adjustments. For fal.ai, only image generation was run live (model comparison); other models and parameter combinations remain untested.
 - `eleven_v4` on the Text-to-Speech endpoint: documentation lists it for content creation, but it was not exercised. Alignment is deliberately off for v3/v4 (see decisions).
 - Claude web-search research and claim verification beyond the mocked flow.
 - Reference-image conditioning on fal models (only attempted for Kontext/edit-style model IDs).
@@ -78,7 +78,7 @@ The default is Recraft V4.1 Flash ($0.007 per image), chosen from a seven-model 
 
 ## Not implemented
 
-- **Image-to-video clips.** Optional in the spec; not wired. The fal adapter has `animate()`; no UI or pipeline step uses it. Settings marks it reserved.
+- **Image-to-video clips.** Optional, opt-in and budgeted by design; not wired. The fal adapter has `animate()`; no UI or pipeline step uses it. Settings marks it reserved.
 - **Parallax from depth maps.** Motion is 2.5D pan, zoom and drift on a single illustration; there are no separate depth layers.
 - **OCR** for scanned PDFs (flagged, not extracted).
 - **Document and audio rows in CSV batches** (they need file uploads; rejected with an explanation).
@@ -89,7 +89,7 @@ The default is Recraft V4.1 Flash ($0.007 per image), chosen from a seven-model 
 
 ## Known issues and limits
 
-- 21 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them.
+- 27 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
 - A crash in the instant between a paid provider response and writing its file can lose that one response; the cache removes every other double-charge path.
 - Per-scene narration (the v3/v4 default here) is measured at scene level; word positions inside a scene are estimated and labelled as such.
 - Batch creation runs its rows inside one request, so a 100-row batch with URL/topic rows can take a while before the page redirects.

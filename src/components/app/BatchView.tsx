@@ -84,7 +84,7 @@ export function BatchView({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
-      {!data.worker.alive && (counts.queued > 0) ? <p className="mt-4 text-[12.5px] text-warning">The background worker is offline, so queued videos are waiting. Open Frameflow with the desktop icon or run npm run dev.</p> : null}
+      {!data.worker.alive && (counts.queued > 0) ? <p className="mt-4 text-[12.5px] text-warning">The background worker is offline, so queued videos are waiting. Open Kumquat with the desktop icon or run npm run dev.</p> : null}
     </div>
   );
 }

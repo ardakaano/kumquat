@@ -112,7 +112,7 @@ export class AnthropicScriptProvider implements ScriptProvider {
 
   async directScenes(req: DirectScenesRequest) {
     const system = [
-      "You are the art director for Frameflow, a studio that produces vertical editorial videos.",
+      "You are the art director for Kumquat, a studio that produces vertical editorial videos.",
       "For every numbered scene write one visual direction: a concrete image prompt of one to three sentences describing subject, composition and mood.",
       "Rules: describe imagery only. Never quote, paraphrase, shorten or rewrite the narration. No text, lettering or logos inside the image.",
       "Keep the main subject in the upper two thirds and leave the lower third calm for subtitles.",
@@ -272,7 +272,7 @@ export class AnthropicScriptProvider implements ScriptProvider {
   /** A complete visual style from a plain description (any language). Small and bounded: max 1200 output tokens. */
   async draftStyle(req: { name: string; description: string; builtIns: { id: string; name: string; tagline: string }[]; signal?: AbortSignal }) {
     const system = [
-      "You design visual styles for Frameflow, a studio that turns narration into short illustrated videos. Each scene gets one generated still image.",
+      "You design visual styles for Kumquat, a studio that turns narration into short illustrated videos. Each scene gets one generated still image.",
       "From the user's description (any language) write a style:",
       "- prompt: an English image-model style scaffold of 25 to 60 words describing medium, line, shading, texture, palette and mood. No subject matter, no scene, no people or places: it is appended to every scene's own description. Ask for a calm lower third for subtitles.",
       "- negative: an English, comma-separated avoid list; always include text, lettering, watermark, logos.",

@@ -32,7 +32,7 @@ Two local processes share one SQLite database and one data folder. Nothing else 
 | Imports | `src/lib/importers/` | `document` (md/txt/pdf/docx), `url` (SSRF-guarded, robots-aware). |
 | Service layer | `src/lib/projects.ts`, `src/lib/batch.ts` | Rules the UI relies on: locks, staleness, planning, generation start, scene operations. |
 | API | `src/app/api/**` | Thin route handlers over the service layer. Every handler goes through `handle()` which rejects non-localhost Host headers and maps errors to readable JSON. |
-| Video | `src/remotion/` | One composition, `Frameflow`, driven entirely by `RenderProps`. Used by the in-browser Player and by the headless render. |
+| Video | `src/remotion/` | One composition, `Kumquat`, driven entirely by `RenderProps`. Used by the in-browser Player and by the headless render. |
 
 ## Data flow for one video
 

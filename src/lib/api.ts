@@ -11,7 +11,7 @@ export function json(data: unknown, init?: number | ResponseInit) {
 /** Local-only guard: blocks DNS-rebinding style requests where the Host header is not loopback. */
 export function assertLocal(req: Request) {
   const host = req.headers.get("host") ?? new URL(req.url).host;
-  if (!isLocalHost(host)) throw new ApiError(403, "Frameflow only answers on localhost.");
+  if (!isLocalHost(host)) throw new ApiError(403, "Kumquat only answers on localhost.");
   // Block other websites from driving this local API through the user's browser.
   const origin = req.headers.get("origin");
   if (origin && origin !== "null" && !isLocalHost(new URL(origin).host)) throw new ApiError(403, "Cross-site requests are not allowed.");

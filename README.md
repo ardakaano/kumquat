@@ -1,52 +1,62 @@
-# Frameflow
+# Kumquat
 
-**From words to editorial films.** A local-first video studio that turns a script, topic, document, article or your own recording into a finished short-form video, with you in control of every step.
+[![CI](https://github.com/ardakaano/kumquat/actions/workflows/ci.yml/badge.svg)](https://github.com/ardakaano/kumquat/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+**From words to editorial films.** Kumquat is a local-first video studio that turns a script, a topic, a document, an article or your own recording into a finished short-form video, with you in control of every step.
 
 Import → Prepare → Storyboard → Produce → Review → Export.
 
-Everything runs on your Mac. Your material stays on disk. Nothing is sent to a paid provider until you have seen an estimate and set a maximum spend.
+Everything runs on your own machine. Your material stays on disk. Nothing is sent to a paid provider until you have seen an estimate and set a maximum spend.
 
-## Start it
+> **Project status: early alpha (v0.1).** DEMO mode, rendering, validation, queueing, cancel/resume, import and the UI are verified end to end. The live provider adapters (Claude, fal.ai, ElevenLabs) are covered by mocked-HTTP tests and free key checks; only image generation has been exercised live so far. Expect rough edges and breaking changes. See [docs/status.md](docs/status.md) for exactly what is built, what is not, and what was verified.
 
-**Easiest:** double-click **Frameflow.app** on the Desktop. It starts the web UI and the background worker if needed and opens <http://127.0.0.1:3000>. (Create it with `npm run install:launcher`.) Stop everything with `npm run stop`.
+## Requirements
 
-**From a terminal:**
+- **macOS** is the primary platform (developed on macOS on Apple silicon). The engine is plain Node.js and FFmpeg and may run on Linux, but Linux and Windows are untested. The desktop launcher and the system-voice DEMO narration are macOS-only.
+- **Node.js 22.5 or newer** (developed on Node 25).
+- **FFmpeg and ffprobe** on your `PATH` (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian/Ubuntu), or point `FFMPEG_PATH` / `FFPROBE_PATH` at them.
+- Optional: **yt-dlp** for YouTube, Instagram Reels and TikTok URL import (`brew install yt-dlp` or `pipx install yt-dlp`), or set `YTDLP_PATH`.
+- The first render downloads a headless Chrome for Remotion (about 100 MB, once).
+
+## Quick start
 
 ```bash
-cd ~/Desktop/frameflow
+git clone https://github.com/ardakaano/kumquat.git
+cd kumquat
 npm install                 # first time only
 cp .env.example .env        # optional: add your API keys
-npm run dev                 # web UI + worker, bound to 127.0.0.1 only
+npm run dev                 # web UI + worker on http://127.0.0.1:3000
 ```
 
-Requirements: macOS, Node.js 22+ (developed on 25), FFmpeg (`brew install ffmpeg`). The first render downloads a headless Chrome for Remotion (about 100 MB, once).
+Open <http://127.0.0.1:3000>. By default both processes bind to `127.0.0.1` only and the API rejects non-localhost hosts and cross-site requests. Kumquat has no login and is meant for one person on one machine: **do not expose it to a network or the internet** (see [SECURITY.md](SECURITY.md)).
+
+**Optional macOS app icon:** `npm run install:launcher` creates `Kumquat.app` on your Desktop (or pass another folder) that starts the web UI and worker if needed and opens the browser. Stop everything with `npm run stop`.
 
 ### No API keys? Use DEMO mode
 
-DEMO mode needs no credentials and makes **no paid calls**. Narration is the macOS system voice (Samantha, Daniel, Yelda for Turkish), illustrations are generated locally and labelled "DEMO ART", and the result is a real 1080×1920 H.264/AAC MP4. On the Projects page, **Try the English demo** or **Türkçe demo** builds a sample project in one click.
+DEMO mode needs no credentials and makes **no paid calls**. Narration uses the macOS system voice (`say`: Samantha or Daniel for English, Yelda for Turkish; on other systems it falls back to a synthetic tone), illustrations are generated locally and labelled "DEMO ART", and the result is a real 1080×1920 H.264/AAC MP4. On the Projects page, **Try the English demo** or **Türkçe demo** builds a sample project in one click.
 
-### Adding keys (once)
+### Adding API keys
 
-**Easiest:** open **Settings → API keys**, paste each key into its box and press **Save**. Then press **Test (free)** to check it. It takes effect immediately, no restart.
+Either open **Settings → API keys**, paste each key into its box, press **Save** and use **Test (free)** to check it (no restart needed), or edit `.env` by hand and restart Kumquat.
 
-Or edit the `.env` file in the project folder by hand (`cp .env.example .env`); restart Frameflow afterwards. Either way the keys are saved to `.env` (readable only by you), read on the server only, never stored in the database, never logged, never sent back to the browser.
+| Variable | Used for |
+|---|---|
+| `ANTHROPIC_API_KEY` | scripts, storyboards, research, Polish copy |
+| `FAL_KEY` | illustrations (fal.ai) |
+| `ELEVENLABS_API_KEY` | narration and transcription |
 
-```
-ANTHROPIC_API_KEY=   # scripts, storyboards, research, Polish copy
-FAL_KEY=             # illustrations
-ELEVENLABS_API_KEY=  # narration, transcription
-```
-
-Settings shows each key as Set / Not set. Model IDs, unit prices, spending ceilings and voice-model capabilities are all editable there, because providers rename models and change prices.
+Keys are read on the server only. They are written to `.env` (git-ignored, permissions `600`), never stored in the database, never logged, and never sent back to the browser. Model IDs, unit prices, spending ceilings and voice-model capabilities are editable in Settings, because providers rename models and change prices. `.env.example` lists the optional settings too.
 
 ## What you can do
 
 | Input | What happens |
 |---|---|
-| **Script to Video** | Paste a finished script. *Keep Original Script* is on by default: the spoken text is never rewritten. Frameflow only splits it into scenes and writes visual directions. Polish copy, Fit to duration and Preserve verbatim are separate actions that show a diff and are reversible. |
+| **Script to Video** | Paste a finished script. *Keep Original Script* is on by default: the spoken text is never rewritten. Kumquat only splits it into scenes and writes visual directions. Polish copy, Fit to duration and Preserve verbatim are separate actions that show a diff and are reversible. |
 | **Topic to Video** | Claude drafts narration, optionally researching the web. Only sources actually found can be cited; unverifiable claims are flagged for you to approve or edit. |
 | **Document to Video** | `.md`, `.txt`, `.pdf`, `.docx` are parsed locally into an editable narration draft. Scanned PDFs are flagged (no OCR yet). |
-| **URL to Video** | Public articles only. Respects robots.txt, never bypasses paywalls, refuses private addresses. If fetching fails, paste the text. |
+| **URL to Video** | Public articles, plus YouTube, Instagram Reels and TikTok links (via optional `yt-dlp`). Articles respect robots.txt; Kumquat never bypasses paywalls or logins and refuses private addresses. If fetching fails, paste the text. |
 | **Audio to Video** | Your `.mp3`/`.wav` is authoritative: ElevenLabs narration is never called, and the video is exactly as long as the audio. Paste or transcribe a transcript and correct it. |
 | **Batch from CSV** | Many videos at once with a whole-batch cost preview, a maximum spend, parallelism limit, per-video progress, retry of failures and an export folder. |
 
@@ -64,35 +74,46 @@ Exports: MP4 (H.264 + AAC, 1080×1920, 30 fps), SRT, narration audio, a JSON man
 |---|---|
 | `npm run dev` | Web UI + worker together |
 | `npm run dev:web` / `npm run worker` | Run them separately |
-| `npm run stop` | Stop web UI and worker |
+| `npm run stop` | Stop web UI and worker (uses `lsof`) |
 | `npm run build && npm start` | Production build and run |
-| `npm test` | 155 unit and integration tests (Vitest, isolated temp data) |
-| `npm run test:e2e` | Browser tests at 1280 px (Playwright + Chrome). `E2E_GENERATE=1` adds the full ~3 minute DEMO render |
+| `npm test` | Unit and integration tests (Vitest, isolated temp data) |
+| `npm run test:e2e` | Browser tests at 1280 px (Playwright + Chrome); `E2E_GENERATE=1` adds the full DEMO render |
 | `npm run typecheck`, `npm run lint` | Static checks |
 | `npm run demo` | Render a DEMO video from the command line (`npm run demo -- tr samples`) |
-| `npm run install:launcher` | (Re)create the Desktop app icon |
+| `npm run install:launcher` | (Re)create the macOS Desktop app icon |
 
-## Where things live
+## Project layout
 
 ```
-data/                      git-ignored: database, projects, caches
-  frameflow.db             SQLite (projects, scenes, jobs, assets, provider-call cache, settings)
-  projects/<id>/           audio/ images/ render/ exports/ uploads/ references/ logs/
-  batches/<id>/            exported batch folders
-  logs/                    launcher and app logs
 src/shared/                pure logic used by UI, worker and Remotion (script, captions, timing, costs, state)
 src/lib/                   server: db, providers, pipeline steps, importers, batch
 src/remotion/              the one Remotion composition used for preview and final render
 src/worker/                the separate Node process that runs long jobs
 src/app, src/components/   Next.js UI
-docs/                      architecture, decisions, status and test results
-samples/                   demo videos, SRT and manifests produced by this build
+docs/                      architecture, decisions, status and model comparison
+public/                    bundled fonts (with their licences), textures, icon
+samples/                   tracked demo manifests/SRTs and model-comparison images
+scripts/                   dev/stop helpers, launcher, demo render, maintenance scripts
+data/                      git-ignored runtime folder, created on first run:
+  kumquat.db               SQLite (projects, scenes, jobs, assets, provider-call cache, settings)
+  projects/<id>/           audio/ images/ render/ exports/ uploads/ references/ logs/
+  batches/<id>/            exported batch folders
+  logs/                    launcher and app logs
 ```
 
-## Notes
+Demo MP4s are rendered locally and git-ignored because of their size; generate them with `npm run demo`. See [docs/architecture.md](docs/architecture.md) for how the pieces fit and [docs/decisions.md](docs/decisions.md) for why they are built this way.
 
-- **Remotion licence.** Remotion is free for individuals and small teams but needs a paid company licence for larger for-profit companies. See remotion.dev/license.
-- **Fonts.** Inter (SIL Open Font License), bundled locally so renders work offline.
-- **Privacy.** Uploaded documents are stored privately and are never served by the media route. The server only answers requests addressed to localhost.
+## Contributing
 
-See [docs/status.md](docs/status.md) for exactly what is implemented, what is not, and the verified test results.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, checks to run before opening a PR, and pointers into the architecture. By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## License
+
+Kumquat is [MIT](LICENSE) © 2026 Arda Kaan Özcan.
+
+Third-party notes:
+
+- **Remotion licence.** Kumquat renders with [Remotion](https://www.remotion.dev). Remotion is free for individuals and small teams but needs a paid company licence for larger for-profit companies; see [remotion.dev/license](https://www.remotion.dev/license). Kumquat's MIT licence does not replace that licence.
+- **Fonts.** Inter, JetBrains Mono and the seven caption fonts are bundled locally under the SIL Open Font License 1.1 so renders work offline. Copyright notices and full licence texts are in [public/fonts/LICENSES.md](public/fonts/LICENSES.md) and `public/fonts/licenses/`.
+- **Providers.** Claude (Anthropic), fal.ai and ElevenLabs are optional third-party services governed by their own terms and pricing. Kumquat is not affiliated with them.
+- **Privacy.** Uploaded documents are stored locally and are never served by the media route. Imported pages and provider responses are treated as untrusted input; secrets are redacted from errors.

@@ -29,7 +29,7 @@ export function buildManifest(project: Project, scenes: Scene[]) {
   const calls = listProviderCalls(project.id);
   const assets = listAssets(project.id).filter((a) => ["image", "audio", "audio-normalized", "video", "srt"].includes(a.kind));
   return {
-    schema: "frameflow.manifest/1",
+    schema: "kumquat.manifest/1",
     generatedAt: new Date().toISOString(),
     project: {
       id: project.id,

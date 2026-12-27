@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/ui";
 import { TEMPLATES } from "@/shared/templates";
 import { getPreset } from "@/shared/styles";
+import { styleToJson } from "@/shared/style-input";
 import { LANGUAGE_LABEL } from "@/shared/format";
 
 export function TemplatesView() {
@@ -29,6 +30,10 @@ export function TemplatesView() {
                   <span key={c} className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-muted-foreground">{c}</span>
                 ))}
               </div>
+              <details className="mt-4 rounded-xl border border-border bg-background p-3 text-[12px] text-muted-foreground">
+                <summary className="cursor-pointer text-foreground/80">Design JSON</summary>
+                <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed">{JSON.stringify({ template: { id: t.id, mode: t.mode, language: t.language, format: t.format, targetSeconds: t.targetSeconds, captionStyle: t.captionStyle, hookTitle: t.hookTitle }, style: styleToJson(p) }, null, 2)}</pre>
+              </details>
               <div className="mt-auto pt-5">
                 <Link href={`/new?template=${t.id}`} className={buttonVariants({ variant: "outline" })}>
                   Use template <ArrowRight data-icon="inline-end" />

@@ -139,7 +139,7 @@ export function BatchNew() {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => file.current?.click()}><FileSpreadsheet data-icon="inline-start" /> Choose a CSV file</Button>
           <input ref={file} type="file" accept=".csv,text/csv,.tsv,text/plain" className="sr-only" tabIndex={-1} onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); e.target.value = ""; }} />
-          <a href={download} download="frameflow-batch-template.csv" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] text-lilac hover:underline"><Download className="size-3.5" /> Download a template</a>
+          <a href={download} download="kumquat-batch-template.csv" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] text-lilac hover:underline"><Download className="size-3.5" /> Download a template</a>
         </div>
         <Field label="CSV" htmlFor="csv"><Textarea id="csv" value={csv} onChange={(e) => setCsv(e.target.value)} rows={8} placeholder="Paste CSV here, or choose a file above" className="font-mono text-[12px] leading-relaxed" /></Field>
 
