@@ -27,7 +27,7 @@ import {
 
 interface TrendsPayload {
   treg: { configured: boolean; affiliateUrl: string };
-  llm: { ready: boolean; provider: string; model: string; keyName: string };
+  llm: { ready: boolean; provider: string; model: string; keyName: string; hint?: string };
   defaults: { language: "tr" | "en"; style: string; format: "9:16" | "16:9"; targetSeconds: number; captionStyle: string };
   regions: { value: TrendRegion; label: string }[];
   industries: { value: TrendIndustry; label: string }[];
@@ -376,7 +376,7 @@ function TrendsPage({ data }: { data: TrendsPayload }) {
           </section>
         ) : !data.llm.ready ? (
           <Note tone="warn">
-            Trend signals can be fetched, but turning them into ideas needs a writing model key. Add <span className="font-mono">{data.llm.keyName}</span> (or switch provider) in <Link href="/settings" className="underline underline-offset-4">Settings</Link>.
+            Trend signals can be fetched, but turning them into ideas needs a ready writing provider. {data.llm.hint ?? `Add ${data.llm.keyName} (or switch provider)`} in <Link href="/settings" className="underline underline-offset-4">Settings</Link>.
           </Note>
         ) : null}
 

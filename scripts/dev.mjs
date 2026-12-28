@@ -3,10 +3,12 @@ import { spawn } from "node:child_process";
 const mode = process.argv[2] ?? "dev";
 const port = process.env.PORT ?? "3000";
 const host = process.env.HOST ?? "127.0.0.1";
+// On Windows npx is npx.cmd, which Node can only launch through the shell.
+const isWindows = process.platform === "win32";
 const procs = [];
 
 function start(name, cmd, args) {
-  const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], env: process.env });
+  const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], env: process.env, shell: isWindows });
   const tag = `[${name}]`;
   const pipe = (stream, out) =>
     stream.on("data", (d) => {

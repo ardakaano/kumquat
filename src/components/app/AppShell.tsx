@@ -57,6 +57,10 @@ function SystemStatus() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  // The setup wizard is a focused, full-screen flow without the app chrome.
+  if (pathname === "/setup" || pathname.startsWith("/setup/")) {
+    return <main className="min-h-dvh overflow-auto">{children}</main>;
+  }
   return (
     <div className="flex h-dvh flex-col md:flex-row">
       <aside className="hidden w-[15rem] shrink-0 flex-col border-r border-border bg-background md:flex lg:w-[16rem]" aria-label="Primary">

@@ -94,7 +94,7 @@ export function RewriteDialog({ projectId, mode, targetSeconds, onClose, onAccep
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
               <span>{proposal.originalWords} → <b className="text-foreground">{proposal.proposedWords}</b> words</span>
               {mode === "fit" ? <span>target ≈ {proposal.targetWords} words</span> : null}
-              <span>{proposal.provider === "anthropic" ? "Written by Claude" : proposal.provider === "openrouter" ? "Written by OpenRouter" : "Local trim (no AI): keeps leading sentences only"}</span>
+              <span>{proposal.provider === "anthropic" ? "Written by Claude" : proposal.provider === "openrouter" ? "Written by OpenRouter" : proposal.provider === "local-model" ? "Written by the local model" : proposal.provider === "custom" ? "Written by your other provider" : "Local trim (no AI): keeps leading sentences only"}</span>
             </div>
             {!proposal.changed ? <Note>No change was proposed. The script already fits.</Note> : null}
             <div className="max-h-[46vh] overflow-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 text-[13.5px] leading-relaxed" aria-label="Changes">

@@ -1,24 +1,20 @@
 import { z } from "zod";
 import { ApiError } from "@/lib/projects";
 import { body, handle, json } from "@/lib/api";
-import { KEY_NAMES, updateEnvKeys, validateKeyValue, type KeyName } from "@/lib/envfile";
+import { isWritableEnvKey, updateEnvKeys, validateKeyValue } from "@/lib/envfile";
 import { keyStatus } from "@/lib/providers/types";
+import { getSettings } from "@/lib/db/repo";
+import { providerKeyStatus } from "@/lib/providers/registry";
 
-const Body = z.object({
-  ANTHROPIC_API_KEY: z.string().max(500).nullable().optional(),
-  OPENROUTER_API_KEY: z.string().max(500).nullable().optional(),
-  FAL_KEY: z.string().max(500).nullable().optional(),
-  ELEVENLABS_API_KEY: z.string().max(500).nullable().optional(),
-  TREG_TOKEN: z.string().max(500).nullable().optional(),
-});
+/** Any write-only env var Kumquat manages: the core keys plus KUMQUAT_LOCAL_API_KEY and KUMQUAT_PROVIDER_<ID>_API_KEY. */
+const Body = z.record(z.string().min(1).max(80), z.union([z.string().max(500), z.null()]));
 
 /** Write-only: key values are saved to .env and never returned, logged or stored in the database. */
 export const PUT = handle(async (req) => {
   const input = await body(req, Body);
-  const updates: Partial<Record<KeyName, string | null>> = {};
-  for (const name of KEY_NAMES) {
-    const v = input[name];
-    if (v === undefined) continue;
+  const updates: Record<string, string | null> = {};
+  for (const [name, v] of Object.entries(input)) {
+    if (!isWritableEnvKey(name)) throw new ApiError(400, `Unknown key name: ${name}`, "invalid_key");
     if (v === null || v.trim() === "") updates[name] = null;
     else {
       try {
@@ -30,5 +26,6 @@ export const PUT = handle(async (req) => {
   }
   if (!Object.keys(updates).length) throw new ApiError(400, "Nothing to save.", "empty");
   updateEnvKeys(updates);
-  return json({ keys: keyStatus() });
+  const settings = getSettings();
+  return json({ keys: keyStatus(), providerKeys: providerKeyStatus(settings) });
 });

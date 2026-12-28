@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, CircleAlert, RotateCcw, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BookOpen, CheckCircle2, RotateCcw, Save, Sparkles } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -12,12 +13,13 @@ import { api, useApi } from "@/components/common/api";
 import { ErrorNote, Field, NativeSelect, Note, PageHeader, Spinner } from "@/components/common/ui";
 import { CAPTION_STYLES, FORMATS, LANGUAGES, type AppSettings } from "@/shared/types";
 import { useStyles } from "@/components/common/styles";
-import { ProviderLogo } from "@/components/common/ProviderLogo";
 import { WritingModelField } from "@/components/app/WritingModelField";
+import { KEY_FIELDS, KeyField } from "@/components/app/KeyField";
 
 interface Payload {
   settings: AppSettings;
   keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean; treg: boolean };
+  providerKeys: { local: boolean; custom: Record<string, boolean> };
 }
 
 interface ModelRow { id: string; label: string; tier: string; unit: string; note: string; perImageUsd: number; live: boolean }
@@ -66,87 +68,6 @@ function Num({ id, value, onChange, step = 1, min, max, suffix }: { id: string; 
     <div className="relative">
       <Input id={id} type="number" inputMode="decimal" value={Number.isFinite(value) ? value : ""} step={step} min={min} max={max} onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))} className="h-9 pr-10" />
       {suffix ? <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{suffix}</span> : null}
-    </div>
-  );
-}
-
-function KeyField({ name, set, usedFor, logo, onChanged }: { name: string; set: boolean; usedFor: string; logo: string; onChanged: () => void }) {
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean | null; detail: string } | null>(null);
-  const test = async () => {
-    setTesting(true);
-    setResult(null);
-    try {
-      setResult(await api<{ ok: boolean | null; detail: string }>("/api/settings/keys/test", { method: "POST", json: { name } }));
-    } catch (e) {
-      setResult({ ok: false, detail: e instanceof Error ? e.message : "Test failed" });
-    } finally {
-      setTesting(false);
-    }
-  };
-  const save = async (next: string | null) => {
-    setBusy(true);
-    try {
-      await api("/api/settings/keys", { method: "PUT", json: { [name]: next } });
-      toast.success(next === null ? `${name} removed` : `${name} saved. It is active now, no restart needed.`);
-      setValue("");
-      setResult(null);
-      onChanged();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save the key");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="rounded-xl border border-border bg-background px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-background">
-            <ProviderLogo name={logo} className={logo === "fal" ? "h-3.5" : "size-4.5"} />
-          </span>
-          <div className="min-w-0">
-            <div className="font-mono text-[12.5px]">{name}</div>
-            <div className="text-[11.5px] text-muted-foreground">{usedFor}</div>
-          </div>
-        </div>
-        {set ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-success"><CheckCircle2 className="size-4" /> Set</span>
-        ) : (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] text-warning"><CircleAlert className="size-4" /> Not set</span>
-        )}
-      </div>
-      <form
-        className="mt-3 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (value.trim()) void save(value);
-        }}
-      >
-        <Input
-          type="password"
-          name={`kumquat-${name}`}
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder={set ? "Paste a new key to replace it" : "Paste your key here"}
-          aria-label={`${name} value`}
-          className="h-8 font-mono text-[12px]"
-        />
-        <Button type="submit" size="sm" disabled={busy || !value.trim()}>Save</Button>
-        {set ? (
-          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => window.confirm(`Remove ${name}? Live generation that needs it will stop working.`) && void save(null)}>Remove</Button>
-        ) : null}
-      </form>
-      {set ? (
-        <div className="mt-2.5 flex items-start gap-2">
-          <Button type="button" size="xs" variant="outline" disabled={testing} onClick={test}>{testing ? "Testing…" : "Test (free)"}</Button>
-          {result ? <p role="status" className={`text-[11.5px] leading-snug ${result.ok === true ? "text-success" : result.ok === false ? "text-destructive" : "text-warning"}`}>{result.detail}</p> : null}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -285,23 +206,26 @@ function SettingsForm({ data, refresh }: { data: Payload; refresh: () => Promise
         eyebrow="Configuration"
         title="Settings"
         description="Providers, voice, unit prices, spending limits and output. API keys are read from your .env file and are never stored in the app or shown here."
+        actions={
+          <Link href="/setup" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Sparkles data-icon="inline-start" /> Setup wizard
+          </Link>
+        }
       />
 
       <div className="mt-8 flex-1 space-y-6">
         <Section title="API keys" description="Paste a key once and press Save. It is written to the .env file in the project folder (readable only by you), used immediately, and never shown again, stored in the database, logged or sent anywhere except the provider. You can also edit .env by hand.">
           <div className="grid gap-3 lg:grid-cols-2">
-            <KeyField name="ANTHROPIC_API_KEY" logo="anthropic" set={data.keys.anthropic} usedFor="Writing: Claude models for scripts, storyboards, styles" onChanged={() => void refresh()} />
-            <KeyField name="OPENROUTER_API_KEY" logo="openrouter" set={data.keys.openrouter} usedFor="Writing: DeepSeek, MiniMax and other OpenRouter models" onChanged={() => void refresh()} />
-            <KeyField name="FAL_KEY" logo="fal" set={data.keys.fal} usedFor="Illustrations (fal.ai)" onChanged={() => void refresh()} />
-            <KeyField name="ELEVENLABS_API_KEY" logo="elevenlabs" set={data.keys.elevenlabs} usedFor="Narration and transcription (ElevenLabs)" onChanged={() => void refresh()} />
-            <KeyField name="TREG_TOKEN" logo="treg" set={data.keys.treg} usedFor="TikTok trend research (Trend Radar, your treg token; new? go.treg.to/arda)" onChanged={() => void refresh()} />
+            {KEY_FIELDS.map((f) => (
+              <KeyField key={f.name} name={f.name} logo={f.logo} set={data.keys[f.status]} usedFor={f.usedFor} onChanged={() => void refresh()} />
+            ))}
           </div>
           <p className="mt-3 text-[11.5px] text-muted-foreground">With no keys you can still make complete videos in DEMO mode. Before any paid generation you will see an estimate and set a maximum spend.</p>
         </Section>
 
         <Section title="Models" description="Model IDs are configurable because providers rename and retire models. The writing model is used for narration drafts, storyboards, research, Polish copy, Fit to duration, translation and AI style drafts.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <WritingModelField draft={draft} setDraft={setDraft} />
+            <WritingModelField draft={draft} setDraft={setDraft} keyStatus={data.providerKeys} onKeysChanged={() => void refresh()} />
             <ImageModelField draft={draft} setDraft={setDraft} />
             <Field label="Image-to-video model (fal.ai)" htmlFor="m-i2v" hint="Reserved. Not active in this version: every scene uses free 2.5D pan and zoom motion."><Input id="m-i2v" value={draft.models.imageToVideo} disabled className="h-9 font-mono text-[12.5px]" /></Field>
             <Field label="Transcription model (ElevenLabs)" htmlFor="m-stt"><Input id="m-stt" value={draft.models.transcription} onChange={(e) => set("models", { transcription: e.target.value })} className="h-9 font-mono text-[12.5px]" /></Field>
@@ -386,7 +310,16 @@ function SettingsForm({ data, refresh }: { data: Payload; refresh: () => Promise
           </div>
         </Section>
 
-        <Note>Data folder: <span className="font-mono">./data</span> (database, projects, caches). It is git-ignored. Back it up like any project folder.</Note>
+        <Note>
+          Data folder: <span className="font-mono">./data</span> (database, projects, caches). It is git-ignored. Back it up like any project folder.
+          <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <BookOpen className="size-3.5" aria-hidden />
+            <span className="text-foreground/80">User guide:</span>
+            <a className="text-lilac underline underline-offset-2 hover:text-primary" href="https://github.com/ardakaano/kumquat/blob/main/docs/USAGE.md" target="_blank" rel="noreferrer">English</a>
+            <span aria-hidden>·</span>
+            <a className="text-lilac underline underline-offset-2 hover:text-primary" href="https://github.com/ardakaano/kumquat/blob/main/docs/USAGE.tr.md" target="_blank" rel="noreferrer">Türkçe</a>
+          </span>
+        </Note>
       </div>
 
       <div className="sticky bottom-0 z-30 -mx-6 mt-6 border-t border-border bg-background/95 px-6 py-3 backdrop-blur lg:-mx-10 lg:px-10" role="region" aria-label="Save settings">

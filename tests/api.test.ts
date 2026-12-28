@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SAMPLE_SCRIPTS } from "@/shared/samples";
 import { wordTokens } from "@/shared/script";
 
@@ -25,6 +25,7 @@ async function routes() {
     exp: await import("@/app/api/projects/[id]/export/[kind]/route"),
     imp: await import("@/app/api/projects/[id]/import/route"),
     settings: await import("@/app/api/settings/route"),
+    onboarding: await import("@/app/api/onboarding/route"),
     health: await import("@/app/api/health/route"),
   };
 }
@@ -344,6 +345,95 @@ describe("API", () => {
     expect(JSON.stringify([good, missing, rejected, noModel, net])).not.toContain("should-not-leak");
     delete process.env.ELEVENLABS_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;
+  });
+
+  it("onboarding: starts incomplete, persists completion and resets, local-only", async () => {
+    const r = await routes();
+    const reset = await j(await r.onboarding.POST(call("/api/onboarding", "POST", { completed: false })));
+    expect(reset.onboarding).toEqual({ completed: false, completedAt: null });
+    expect((await j(await r.onboarding.GET(call("/api/onboarding")))).onboarding).toEqual({ completed: false, completedAt: null });
+
+    // An empty body means "completed", which is what the setup wizard sends.
+    const done = await j(await r.onboarding.POST(call("/api/onboarding", "POST", {})));
+    expect(done.onboarding.completed).toBe(true);
+    expect(typeof done.onboarding.completedAt).toBe("number");
+    expect((await j(await r.onboarding.GET(call("/api/onboarding")))).onboarding.completed).toBe(true);
+
+    expect((await r.onboarding.POST(call("/api/onboarding", "POST", { completed: "yes" }))).status).toBe(400);
+    expect((await r.onboarding.GET(call("/api/onboarding", "GET", undefined, { host: "evil.example.com" }))).status).toBe(403);
+    expect((await r.onboarding.POST(call("/api/onboarding", "POST", { completed: true }, { origin: "https://evil.example.com" }))).status).toBe(403);
+
+    // Leave the shared test data as a fresh install for later runs.
+    await r.onboarding.POST(call("/api/onboarding", "POST", { completed: false }));
+  });
+
+  it("saves local and other-provider writing settings, dynamic keys and provider key status", async () => {
+    const r = await routes();
+    const before = (await j(await r.settings.GET(call("/api/settings")))).settings;
+    const custom = [{ id: "my-groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b", inputPerMTokUsd: 0.5, outputPerMTokUsd: 0.8 }];
+    const next = {
+      ...before,
+      models: { ...before.models, scriptProvider: "custom", customProviders: custom, customProviderId: "my-groq", localModel: { baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" } },
+    };
+    const put = await r.settings.PUT(call("/api/settings", "PUT", next));
+    expect(put.status).toBe(200);
+    const saved = await j(put);
+    expect(saved.settings.models.scriptProvider).toBe("custom");
+    expect(saved.settings.models.localModel).toEqual({ baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" });
+    expect(saved.providerKeys).toEqual({ local: false, custom: { "my-groq": false } });
+
+    const keysRoute = await import("@/app/api/settings/keys/route");
+    const keySecret = "gsk_TEST_dynamic_secret_123";
+    const keyRes = await keysRoute.PUT(call("/api/settings/keys", "PUT", { KUMQUAT_PROVIDER_MY_GROQ_API_KEY: keySecret, KUMQUAT_LOCAL_API_KEY: "local-abc" }));
+    const keyText = await keyRes.text();
+    expect(keyRes.status).toBe(200);
+    expect(keyText).not.toContain(keySecret);
+    expect(JSON.parse(keyText).providerKeys).toEqual({ local: true, custom: { "my-groq": true } });
+    expect(process.env.KUMQUAT_PROVIDER_MY_GROQ_API_KEY).toBe(keySecret);
+    const after = await (await r.settings.GET(call("/api/settings"))).text();
+    expect(after).not.toContain(keySecret);
+    expect(JSON.parse(after).providerKeys.custom["my-groq"]).toBe(true);
+
+    expect((await keysRoute.PUT(call("/api/settings/keys", "PUT", { EVIL_KEY: "x".repeat(20) }))).status).toBe(400);
+    const badSettings = { ...next, models: { ...next.models, customProviders: [{ ...custom[0], baseUrl: "ftp://nope" }] } };
+    expect((await r.settings.PUT(call("/api/settings", "PUT", badSettings))).status).toBe(400);
+
+    await keysRoute.PUT(call("/api/settings/keys", "PUT", { KUMQUAT_PROVIDER_MY_GROQ_API_KEY: null, KUMQUAT_LOCAL_API_KEY: null }));
+    await r.settings.PUT(call("/api/settings", "PUT", before));
+  });
+
+  it("discovers models from an OpenAI-compatible server and only sends managed provider keys", async () => {
+    const route = await import("@/app/api/settings/writing/models/route");
+    process.env.KUMQUAT_PROVIDER_LOCALTEST_API_KEY = "test-secret-12345";
+    const seen: { url: string; auth?: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        seen.push({ url: String(url), auth: (init?.headers as Record<string, string> | undefined)?.Authorization });
+        return new Response(JSON.stringify({ data: [{ id: "qwen2.5:7b" }, { id: "llama3.2:3b" }] }), { status: 200 });
+      }),
+    );
+    try {
+      const res = await j(await route.POST(call("/api/settings/writing/models", "POST", { baseUrl: "http://127.0.0.1:11434/v1/", envName: "KUMQUAT_LOCAL_API_KEY" })));
+      expect(res).toMatchObject({ ok: true, models: ["llama3.2:3b", "qwen2.5:7b"], baseUrl: "http://127.0.0.1:11434/v1" });
+      expect(seen[0]).toEqual({ url: "http://127.0.0.1:11434/v1/models", auth: undefined });
+
+      await route.POST(call("/api/settings/writing/models", "POST", { baseUrl: "http://127.0.0.1:11434/v1", envName: "KUMQUAT_PROVIDER_LOCALTEST_API_KEY" }));
+      expect(seen[1].auth).toBe("Bearer test-secret-12345");
+
+      // A server root without /v1 falls back to /v1/models and returns the normalized base URL.
+      const root = await j(await route.POST(call("/api/settings/writing/models", "POST", { baseUrl: "http://127.0.0.1:1234" })));
+      expect(root).toMatchObject({ ok: true, baseUrl: "http://127.0.0.1:1234/v1" });
+      expect(seen.some((s) => s.url === "http://127.0.0.1:1234/v1/models")).toBe(true);
+
+      // Core keys are never sent to arbitrary URLs, and bad URLs are refused with a readable message.
+      const refused = await j(await route.POST(call("/api/settings/writing/models", "POST", { baseUrl: "http://127.0.0.1:11434/v1", envName: "OPENROUTER_API_KEY" })));
+      expect(refused.ok).toBe(false);
+      expect((await j(await route.POST(call("/api/settings/writing/models", "POST", { baseUrl: "ftp://x" })))).ok).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.KUMQUAT_PROVIDER_LOCALTEST_API_KEY;
+    }
   });
 
   it("refuses requests that come from another website", async () => {

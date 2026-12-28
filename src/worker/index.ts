@@ -13,7 +13,7 @@ async function main() {
   const { executeJob } = await import("../lib/pipeline/produce");
   // registers the database loader for user-added styles before any job resolves one
   await import("../lib/styles");
-  const { KEY_NAMES, envFilePath, readEnvKeys } = await import("../lib/envfile");
+  const { envFilePath, readManagedEnvKeys } = await import("../lib/envfile");
 
   ensureDataDirs();
   const lock = path.join(DATA_DIR, "worker.pid");
@@ -54,6 +54,7 @@ async function main() {
   console.log(`[worker] Ready (pid ${process.pid}). Data directory: ${DATA_DIR}`);
 
   // Keys saved in Settings are written to .env; pick them up without a restart.
+  // This covers the core keys and the dynamic local/custom writing-provider keys.
   let envMtime = 0;
   const fromFile = new Set<string>();
   const syncEnv = () => {
@@ -62,12 +63,13 @@ async function main() {
       const mtime = fs.statSync(file).mtimeMs;
       if (mtime === envMtime) return;
       envMtime = mtime;
-      const keys = readEnvKeys(file);
-      for (const k of KEY_NAMES) {
-        if (keys[k]) {
-          process.env[k] = keys[k];
-          fromFile.add(k);
-        } else if (fromFile.has(k)) {
+      const keys = readManagedEnvKeys(file);
+      for (const [k, v] of Object.entries(keys)) {
+        process.env[k] = v;
+        fromFile.add(k);
+      }
+      for (const k of [...fromFile]) {
+        if (!(k in keys)) {
           delete process.env[k];
           fromFile.delete(k);
         }

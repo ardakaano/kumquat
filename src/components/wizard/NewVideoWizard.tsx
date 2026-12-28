@@ -128,6 +128,7 @@ interface Health {
   keys: { anthropic: boolean; openrouter: boolean; fal: boolean; elevenlabs: boolean };
   allKeys: boolean;
   anyKey: boolean;
+  writing?: { provider: string; providerLabel: string; label: string; ready: boolean; keyName: string; keyRequired: boolean; configured: boolean };
 }
 
 function Stepper({ step, max, onGo }: { step: number; max: number; onGo: (n: number) => void }) {
@@ -198,7 +199,9 @@ export function NewVideoWizard() {
   const scriptModel = settings ? activeScriptModel(settings) : null;
   const scriptKey = scriptModel?.keyName ?? "ANTHROPIC_API_KEY";
   const scriptProviderName = scriptModel?.providerLabel ?? "Anthropic";
-  const scriptKeyOk = health ? (scriptModel ? health.keys[scriptModel.provider] : health.keys.anthropic || health.keys.openrouter) : false;
+  const scriptKeyOk = Boolean(health?.writing?.ready);
+  // What to tell the user when the writing provider is not ready: a missing key, or a local/custom provider that still needs its URL and model.
+  const scriptMissingLabel = health?.writing ? (health.writing.keyRequired ? health.writing.keyName : `${health.writing.providerLabel} setup`) : scriptKey;
 
   const wpm = settings ? (f.language === "tr" ? settings.speaking.wpmTr : settings.speaking.wpmEn) : f.language === "tr" ? 135 : 150;
 
@@ -525,7 +528,7 @@ export function NewVideoWizard() {
     (f.mode === "audio" && Boolean(p?.source.audioAssetId) && countWords(f.transcript) >= 3);
 
   const keyMissing = health && !f.demo && f.mode === "topic" && !scriptKeyOk;
-  const missingLiveKeys = health ? [scriptKeyOk ? null : scriptKey, health.keys.fal ? null : "FAL_KEY", health.keys.elevenlabs ? null : "ELEVENLABS_API_KEY"].filter((k): k is string => Boolean(k)) : [];
+  const missingLiveKeys = health ? [scriptKeyOk ? null : scriptMissingLabel, health.keys.fal ? null : "FAL_KEY", health.keys.elevenlabs ? null : "ELEVENLABS_API_KEY"].filter((k): k is string => Boolean(k)) : [];
   const missing = [!f.languageConfirmed && "confirm the language", f.mode !== "audio" && !f.voiceConfirmed && "choose and confirm a voice"].filter(Boolean) as string[];
 
   return (
@@ -632,7 +635,7 @@ export function NewVideoWizard() {
                     <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">The writing model searches the web and the script cites only sources it actually found. Claims it cannot verify are flagged for you to approve or edit. Kumquat never invents citations.</p>
                   </div>
                 </div>
-                {keyMissing ? <Note tone="warn" >Topic to Video writes with {scriptProviderName} and needs <span className="font-mono">{scriptKey}</span> in .env. Without it, use Script to Video and paste your own script.</Note> : null}
+                {keyMissing ? <Note tone="warn" >Topic to Video writes with {scriptProviderName} and needs {health?.writing && !health.writing.keyRequired ? <span>it to be configured (base URL and model) in <Link href="/settings" className="underline underline-offset-4">Settings → Models</Link></span> : <span><span className="font-mono">{scriptKey}</span> in .env</span>}. Without it, use Script to Video and paste your own script.</Note> : null}
                 {f.demo ? <Note tone="warn">DEMO mode has no writing model, so topics cannot be drafted. Turn DEMO off in step 3 after adding a key, or choose Script to Video.</Note> : null}
               </div>
             ) : null}
@@ -859,7 +862,7 @@ export function NewVideoWizard() {
                     {f.mode === "topic"
                       ? `${scriptProviderName} will write about “` + f.topic + "” in " + (f.language === "tr" ? "Turkish" : "English") + (f.research ? ", researching the web first." : ".") + " You approve the text before any narration is generated."
                       : p.demo || !scriptKeyOk
-                        ? `No ${scriptProviderName} key is available, so Kumquat will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely.`
+                        ? `No ${scriptProviderName} key or model is available, so Kumquat will make an extractive draft: the leading sentences of your source, trimmed to about the target length. It is plain and predictable; edit it freely.`
                         : `${scriptProviderName} (${scriptModel?.label ?? scriptModel?.model ?? "selected model"}) will turn the source into a spoken script of about the target length. The source stays separate from the narration, and you approve the result.`}
                   </p>
                   <Button onClick={draftNow} disabled={busy === "draft"}>{busy === "draft" ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Wand2 data-icon="inline-start" />} {busy === "draft" ? "Drafting…" : "Draft narration"}</Button>
@@ -872,7 +875,7 @@ export function NewVideoWizard() {
                         {locked ? <Lock className="size-3" /> : <LockOpen className="size-3" />} {locked ? "Script locked: spoken text is verbatim" : "Script unlocked"}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[12px] text-muted-foreground">{p.source.draftOrigin === "claude" ? "Draft by Claude" : p.source.draftOrigin === "openrouter" ? "Draft by OpenRouter" : p.source.draftOrigin === "extractive" ? "Extractive draft (no AI)" : p.source.draftOrigin === "transcript" ? "From your transcript" : "Narration"}</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-[12px] text-muted-foreground">{p.source.draftOrigin === "claude" ? "Draft by Claude" : p.source.draftOrigin === "openrouter" ? "Draft by OpenRouter" : p.source.draftOrigin === "local" ? "Draft by local model" : p.source.draftOrigin === "custom" ? `Draft by ${scriptProviderName}` : p.source.draftOrigin === "extractive" ? "Extractive draft (no AI)" : p.source.draftOrigin === "transcript" ? "From your transcript" : "Narration"}</span>
                     )}
                     {f.mode === "script" ? (
                       locked ? <Button variant="outline" size="sm" onClick={() => setLock(false)}><LockOpen data-icon="inline-start" /> Unlock to edit</Button> : <Button variant="outline" size="sm" onClick={() => setLock(true)}><Lock data-icon="inline-start" /> Lock again</Button>

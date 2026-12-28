@@ -8,7 +8,7 @@ import { OpenRouterScriptProvider, parseJsonLoose } from "@/lib/providers/openro
 import { ProviderError, keyStatus, redact } from "@/lib/providers/types";
 import { getImageProvider, getScriptProvider, getVoiceProvider, hasScriptKey } from "@/lib/providers/registry";
 import { activeScriptModel, formatPerMTok, openRouterModelPreset, scriptTokenCostUsd } from "@/shared/llm-models";
-import { DEFAULT_SETTINGS, type AppSettings } from "@/shared/types";
+import { AppSettingsSchema, DEFAULT_SETTINGS, type AppSettings } from "@/shared/types";
 
 const alignmentFor = (text: string) => ({
   characters: [...text],
@@ -22,6 +22,8 @@ afterEach(() => {
   delete process.env.FAL_KEY;
   delete process.env.ANTHROPIC_API_KEY;
   delete process.env.OPENROUTER_API_KEY;
+  delete process.env.KUMQUAT_LOCAL_API_KEY;
+  delete process.env.KUMQUAT_PROVIDER_GROQ_API_KEY;
 });
 
 describe("error mapping", () => {
@@ -474,5 +476,107 @@ describe("fal input shaping (one adapter, many models)", () => {
     expect(flux).toMatchObject({ image_size: { width: 1152, height: 2048 }, num_images: 1, seed: 9, enable_safety_checker: true, output_format: "png" });
     expect(String(flux.prompt)).toContain("Avoid: text, watermark.");
     expect(shapeInput({ ...req, model: "other/model" }, null)).toHaveProperty("negative_prompt", "text, watermark");
+  });
+});
+
+describe("local models and other providers", () => {
+  const chat = (content: string) =>
+    new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 12, completion_tokens: 8 } }), { status: 200, headers: { "content-type": "application/json" } });
+
+  function withLocal(overrides: Partial<AppSettings["models"]> = {}): AppSettings {
+    return {
+      ...DEFAULT_SETTINGS,
+      models: { ...DEFAULT_SETTINGS.models, scriptProvider: "local", localModel: { baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b" }, ...overrides },
+    };
+  }
+
+  function withCustom(): AppSettings {
+    const groq = { id: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", inputPerMTokUsd: 0.59, outputPerMTokUsd: 0.79 };
+    return { ...DEFAULT_SETTINGS, models: { ...DEFAULT_SETTINGS.models, scriptProvider: "custom", customProviders: [groq], customProviderId: "groq" } };
+  }
+
+  it("maps a local model as a zero-cost writing provider that needs no API key", () => {
+    const settings = withLocal();
+    expect(hasScriptKey(settings)).toBe(true);
+    expect(activeScriptModel(settings)).toMatchObject({
+      provider: "local",
+      providerLabel: "Local model",
+      model: "qwen2.5:7b",
+      inputPerMTokUsd: 0,
+      outputPerMTokUsd: 0,
+      keyRequired: false,
+      keyName: "KUMQUAT_LOCAL_API_KEY",
+      configured: true,
+    });
+    expect(scriptTokenCostUsd({ inputTokens: 1_000_000, outputTokens: 1_000_000 }, settings)).toBe(0);
+    const empty = withLocal({ localModel: { baseUrl: "http://127.0.0.1:11434/v1", model: "" } });
+    expect(hasScriptKey(empty)).toBe(false);
+    expect(() => getScriptProvider({ demo: false, settings: empty, requireReal: true })).toThrow(/Local model is not ready/);
+    const badUrl = withLocal({ localModel: { baseUrl: "file:///etc/passwd", model: "x" } });
+    expect(hasScriptKey(badUrl)).toBe(false);
+  });
+
+  it("talks to an OpenAI-compatible local server without a key, sends one only when saved, and skips web research", async () => {
+    const calls: { url: string; init: RequestInit; body: Record<string, unknown> }[] = [];
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      calls.push({ url: String(url), init: init ?? {}, body });
+      if (calls.length === 1) {
+        return chat(JSON.stringify({ title: "Ottoman coffee", script: "Coffee houses shaped public life.", summary: "s", claims: [{ text: "Coffee houses shaped public life.", sourceUrl: "https://invented.example/x", sourceTitle: "x" }] }));
+      }
+      return chat(JSON.stringify({ script: "Polished words." }));
+    }) as unknown as typeof fetch;
+
+    const provider = new OpenRouterScriptProvider({ model: "qwen2.5:7b", baseUrl: "http://127.0.0.1:11434/v1/", apiKeyEnv: "KUMQUAT_LOCAL_API_KEY", keyRequired: false, providerId: "local-model", providerLabel: "Local model", webSearch: false, structuredOutputs: false, fetchImpl });
+    const out = await provider.draft({ kind: "topic", language: "tr", targetWords: 40, topic: "Ottoman coffee houses", research: true });
+    expect(calls[0].url).toBe("http://127.0.0.1:11434/v1/chat/completions");
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect((calls[0].init.headers as Record<string, string>)["X-Title"]).toBeUndefined();
+    expect(calls[0].body.usage).toBeUndefined();
+    expect(calls[0].body.plugins).toBeUndefined();
+    expect(calls[0].body.response_format).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(out.claims[0]).toMatchObject({ sourceUrl: null, verified: false, approved: false });
+    expect(out.usage).toEqual({ inputTokens: 12, outputTokens: 8 });
+    expect(await provider.rewrite({ script: "x", language: "en", mode: "polish" })).toMatchObject({ script: "Polished words." });
+
+    process.env.KUMQUAT_LOCAL_API_KEY = "local-secret-token";
+    const keyed = new OpenRouterScriptProvider({ model: "qwen2.5:7b", baseUrl: "http://127.0.0.1:11434/v1", apiKeyEnv: "KUMQUAT_LOCAL_API_KEY", keyRequired: false, providerId: "local-model", providerLabel: "Local model", webSearch: false, fetchImpl });
+    await keyed.rewrite({ script: "x", language: "en", mode: "polish" });
+    expect((calls[calls.length - 1].init.headers as Record<string, string>).Authorization).toBe("Bearer local-secret-token");
+  });
+
+  it("uses a user-added other provider with its own prices, key env var and label", async () => {
+    const settings = withCustom();
+    expect(hasScriptKey(settings)).toBe(true);
+    expect(activeScriptModel(settings)).toMatchObject({
+      provider: "custom",
+      providerLabel: "Groq",
+      label: "llama-3.3-70b-versatile",
+      inputPerMTokUsd: 0.59,
+      outputPerMTokUsd: 0.79,
+      keyName: "KUMQUAT_PROVIDER_GROQ_API_KEY",
+      keyRequired: false,
+      configured: true,
+    });
+    expect(scriptTokenCostUsd({ inputTokens: 1_000_000, outputTokens: 0 }, settings)).toBeCloseTo(0.59, 9);
+    expect(getScriptProvider({ demo: false, settings, requireReal: true }).id).toBe("custom");
+
+    process.env.KUMQUAT_PROVIDER_GROQ_API_KEY = "gsk_test_secret_123456";
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toBe("https://api.groq.com/openai/v1/chat/completions");
+      expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer gsk_test_secret_123456");
+      expect((init?.headers as Record<string, string>)["X-Title"]).toBeUndefined();
+      return chat(JSON.stringify({ script: "Tightened." }));
+    }) as unknown as typeof fetch;
+    const choice = activeScriptModel(settings);
+    const direct = new OpenRouterScriptProvider({ model: choice.model, baseUrl: choice.baseUrl, apiKeyEnv: choice.keyName, keyRequired: false, providerId: "custom", providerLabel: choice.providerLabel, webSearch: false, fetchImpl });
+    expect(await direct.rewrite({ script: "x", language: "en", mode: "polish" })).toMatchObject({ script: "Tightened." });
+    expect(redact("failed with gsk_test_secret_123456")).not.toContain("gsk_test_secret");
+  });
+
+  it("rejects malformed custom provider settings", () => {
+    const models = { ...withCustom().models, customProviders: [{ id: "Groq!", name: "", baseUrl: "ftp://example.com", model: "m", inputPerMTokUsd: -1, outputPerMTokUsd: 0 }] };
+    expect(() => AppSettingsSchema.parse({ ...DEFAULT_SETTINGS, models })).toThrow();
   });
 });

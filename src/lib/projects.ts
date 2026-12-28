@@ -40,7 +40,7 @@ import { withLock } from "./locks";
 import { ensureProjectDirs, safeProjectPath } from "./paths";
 import { hasScriptKey, getScriptProvider } from "./providers/registry";
 import { keyPresent, keyStatus } from "./providers/types";
-import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
+import { activeScriptModel, scriptModelDisplay, scriptTokenCostUsd, writingProviderHint } from "@/shared/llm-models";
 import { buildStoryboard } from "./pipeline/storyboard";
 import { addActualCost, refreshEstimate } from "./costs";
 import { customStylesFor } from "@/shared/render";
@@ -271,7 +271,7 @@ async function draftScriptNow(id: string) {
   if (!source.trim()) throw bad(p.mode === "topic" ? "Enter a topic first." : "There is no extracted source text to draft from.");
   const scriptModel = activeScriptModel(settings);
   if (p.mode === "topic" && !p.demo && !hasScriptKey(settings)) {
-    throw bad(`Topic to Video needs ${scriptModel.keyName} (${scriptModel.providerLabel}) in .env. Add it in Settings, or write the script yourself with Script to Video.`, "missing_key");
+    throw bad(`Topic to Video needs a ready writing provider. ${writingProviderHint(scriptModel)} Or write the script yourself with Script to Video.`, "missing_key");
   }
   if (p.mode === "topic" && p.demo) {
     throw bad("DEMO mode has no writing model. Use Script to Video (try the sample script) or add a writing provider key and turn DEMO off.", "demo_topic");
@@ -292,16 +292,21 @@ async function draftScriptNow(id: string) {
   if (!draft.script.trim()) throw bad("The draft came back empty. Try again or paste the narration manually.");
   if (draft.usage.inputTokens || draft.usage.outputTokens) {
     const usd = scriptTokenCostUsd(draft.usage, settings);
-    const label = scriptModel.provider === "openrouter" ? `${scriptModel.label} (OpenRouter)` : provider.model;
+    const label = scriptModelDisplay(scriptModel);
     addActualCost(id, { id: "claude-draft", label: `Narration draft · ${label}`, units: Number((((draft.usage.inputTokens ?? 0) + (draft.usage.outputTokens ?? 0)) / 1e6).toFixed(4)), unit: "Mtok", unitPriceUsd: usd, totalUsd: usd, basis: "measured-units" });
   }
   if (p.scriptText.trim()) addScriptVersion(id, "draft", "Before new draft", p.scriptText);
   const claims: Claim[] = draft.claims;
-  const ai = provider.id === "anthropic" || provider.id === "openrouter";
+  const ai = provider.id !== "local";
   patchProject(id, {
     scriptText: normalizeScript(draft.script),
     scriptOriginal: normalizeScript(draft.script),
-    source: { ...p.source, claims, urlSummary: draft.summary ?? p.source.urlSummary, draftOrigin: provider.id === "anthropic" ? "claude" : provider.id === "openrouter" ? "openrouter" : "extractive" },
+    source: {
+      ...p.source,
+      claims,
+      urlSummary: draft.summary ?? p.source.urlSummary,
+      draftOrigin: provider.id === "anthropic" ? "claude" : provider.id === "openrouter" ? "openrouter" : provider.id === "local-model" ? "local" : provider.id === "custom" ? "custom" : "extractive",
+    },
     status: "awaiting_script_approval",
     error: null,
   });
@@ -317,13 +322,13 @@ export async function proposeRewrite(id: string, mode: "polish" | "fit", targetS
   const targetWords = targetWordsFor(seconds, settingsWpm(settings, p.language));
   const provider = getScriptProvider({ demo: p.demo, settings });
   if (mode === "polish" && provider.id === "local") {
-    throw bad(`Polish copy needs a writing provider key (${activeScriptModel(settings).keyName} for the provider selected in Settings) and DEMO mode off. Your script is untouched.`, "missing_key");
+    throw bad(`Polish copy needs a ready writing provider and DEMO mode off. ${writingProviderHint(activeScriptModel(settings))} Your script is untouched.`, "missing_key");
   }
   const out = await provider.rewrite({ script: p.scriptText, language: p.language, mode, targetWords });
   if (out.usage.inputTokens || out.usage.outputTokens) {
     const usd = scriptTokenCostUsd(out.usage, settings);
     const m = activeScriptModel(settings);
-    const label = m.provider === "openrouter" ? `${m.label} (OpenRouter)` : provider.model;
+    const label = scriptModelDisplay(m);
     addActualCost(id, { id: `claude-${mode}`, label: `${mode === "polish" ? "Polish copy" : "Fit to duration"} · ${label}`, units: Number((((out.usage.inputTokens ?? 0) + (out.usage.outputTokens ?? 0)) / 1e6).toFixed(4)), unit: "Mtok", unitPriceUsd: usd, totalUsd: usd, basis: "measured-units" });
   }
   return {

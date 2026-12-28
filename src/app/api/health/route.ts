@@ -1,9 +1,11 @@
 import os from "node:os";
 import { handle, json } from "@/lib/api";
-import { getWorkerStatus } from "@/lib/db/repo";
+import { getSettings, getWorkerStatus } from "@/lib/db/repo";
 import { DATA_DIR } from "@/lib/paths";
 import { FFMPEG, FFPROBE, run } from "@/lib/media/ffmpeg";
 import { keyStatus } from "@/lib/providers/types";
+import { hasScriptKey } from "@/lib/providers/registry";
+import { activeScriptModel } from "@/shared/llm-models";
 
 let cached: { at: number; ffmpeg: string | null; ffprobe: string | null } | null = null;
 
@@ -25,6 +27,9 @@ export const GET = handle(async () => {
   const t = await tools();
   const w = getWorkerStatus();
   const keys = keyStatus();
+  const settings = getSettings();
+  const writingModel = activeScriptModel(settings);
+  const writingReady = hasScriptKey(settings);
   return json({
     ok: Boolean(t.ffmpeg && t.ffprobe),
     node: process.version,
@@ -34,7 +39,17 @@ export const GET = handle(async () => {
     ffprobe: t.ffprobe,
     keys,
     anyKey: keys.anthropic || keys.openrouter || keys.fal || keys.elevenlabs,
-    allKeys: keys.fal && keys.elevenlabs && (keys.anthropic || keys.openrouter),
+    // Live generation needs fal.ai + ElevenLabs, plus any ready writing provider (a key, a local model or a custom provider).
+    allKeys: keys.fal && keys.elevenlabs && writingReady,
+    writing: {
+      provider: writingModel.provider,
+      providerLabel: writingModel.providerLabel,
+      label: writingModel.label,
+      ready: writingReady,
+      keyName: writingModel.keyName,
+      keyRequired: writingModel.keyRequired,
+      configured: writingModel.configured,
+    },
     worker: { alive: Boolean(w?.alive), running: w?.running ?? 0, pid: w?.pid ?? null },
     dataDir: DATA_DIR,
   });

@@ -14,7 +14,7 @@ import { localDirections } from "../providers/demo/script";
 import { redact, type SceneDirection } from "../providers/types";
 import { addActualCost, refreshEstimate } from "../costs";
 import { normalizeScript, segmentScript, verifyVerbatim, wpmFor } from "@/shared/script";
-import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
+import { activeScriptModel, scriptModelDisplay, scriptTokenCostUsd } from "@/shared/llm-models";
 import { getPreset } from "@/shared/styles";
 import { MOTIONS, TRANSITIONS, type Motion, type Scene, type Transition } from "@/shared/types";
 
@@ -86,7 +86,7 @@ async function buildStoryboardNow(projectId: string, opts: { db?: DB; signal?: A
       directions = new Map(res.directions.map((d) => [d.index, d]));
       if (res.usage.inputTokens || res.usage.outputTokens) {
         const usd = scriptTokenCostUsd(res.usage, settings);
-        const label = scriptModel.provider === "openrouter" ? `${scriptModel.label} (OpenRouter)` : provider.model;
+        const label = scriptModelDisplay(scriptModel);
         addActualCost(projectId, {
           id: "claude-storyboard",
           label: `Storyboard direction · ${label}`,

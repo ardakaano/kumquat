@@ -1,19 +1,74 @@
+import { z } from "zod";
 import type { AppSettings } from "./types";
 
 /** Writing (LLM) providers Kumquat can use for scripts, storyboards, research, rewrites and styles. */
-export const SCRIPT_PROVIDERS = ["anthropic", "openrouter"] as const;
+export const SCRIPT_PROVIDERS = ["anthropic", "openrouter", "local", "custom"] as const;
 export type ScriptProviderId = (typeof SCRIPT_PROVIDERS)[number];
 
 export const SCRIPT_PROVIDER_LABELS: Record<ScriptProviderId, string> = {
   anthropic: "Anthropic",
   openrouter: "OpenRouter",
+  local: "Local model",
+  custom: "Other provider",
 };
 
 export const SCRIPT_KEY_NAMES = {
   anthropic: "ANTHROPIC_API_KEY",
   openrouter: "OPENROUTER_API_KEY",
-} as const satisfies Record<ScriptProviderId, string>;
-export type ScriptKeyName = (typeof SCRIPT_KEY_NAMES)[ScriptProviderId];
+} as const;
+
+/** Optional bearer token for an OpenAI-compatible local server (Ollama, LM Studio, llama.cpp, vLLM). */
+export const LOCAL_KEY_ENV = "KUMQUAT_LOCAL_API_KEY";
+export const DEFAULT_LOCAL_BASE_URL = "http://127.0.0.1:11434/v1";
+
+/** Env var that holds a custom ("other provider") key, derived from its slug: `groq` -> KUMQUAT_PROVIDER_GROQ_API_KEY. */
+export function customProviderKeyName(id: string): string {
+  return `KUMQUAT_PROVIDER_${id.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_API_KEY`;
+}
+
+/** True for env var names Kumquat manages for local and custom writing providers. */
+export function isProviderKeyEnvName(name: string): boolean {
+  return name === LOCAL_KEY_ENV || /^KUMQUAT_PROVIDER_[A-Z0-9_]+_API_KEY$/.test(name);
+}
+
+export function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/** An "Other providers" entry: any OpenAI-compatible endpoint the user adds (Groq, Together, Mistral, xAI, own server…). */
+export const CustomProviderSchema = z.object({
+  id: z.string().min(1).max(24).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, digits and hyphens (for example groq or my-server)."),
+  name: z.string().trim().min(1, "Give the provider a name.").max(40),
+  baseUrl: z.string().trim().max(300).refine(isHttpUrl, "Enter a full http:// or https:// base URL."),
+  model: z.string().trim().max(200).default(""),
+  /** USD per 1M input tokens; used for cost estimates only. */
+  inputPerMTokUsd: z.number().min(0).max(1000).default(0),
+  /** USD per 1M output tokens; used for cost estimates only. */
+  outputPerMTokUsd: z.number().min(0).max(1000).default(0),
+});
+export type CustomProvider = z.infer<typeof CustomProviderSchema>;
+
+export function slugifyProviderId(name: string): string {
+  const base = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  return base || "provider";
+}
+
+/** The "Other providers" entry currently selected in Settings (or the first one). */
+export function activeCustomProvider(settings: Pick<AppSettings, "models">): CustomProvider | undefined {
+  const list = settings.models.customProviders;
+  return list.find((p) => p.id === settings.models.customProviderId) ?? list[0];
+}
 
 export type OpenRouterVendor = "deepseek" | "minimax" | "other";
 export type ModelTier = "cheap" | "balanced" | "premium";
@@ -127,7 +182,14 @@ export interface ActiveScriptModel {
   vendorLabel: string;
   inputPerMTokUsd: number;
   outputPerMTokUsd: number;
-  keyName: ScriptKeyName;
+  /** Env var that holds the provider's API key (optional for local and custom providers). */
+  keyName: string;
+  /** True when the provider cannot work without its API key (Anthropic, OpenRouter). */
+  keyRequired: boolean;
+  /** Base URL for local and custom OpenAI-compatible providers. */
+  baseUrl: string;
+  /** False when a local/custom provider still lacks a base URL or model ID. Always true for Anthropic/OpenRouter. */
+  configured: boolean;
 }
 
 /** The writing model Settings currently selects, with the prices that apply to it. */
@@ -146,6 +208,47 @@ export function activeScriptModel(settings: Pick<AppSettings, "models" | "prices
       inputPerMTokUsd: settings.prices.openRouterInputPerMTokUsd,
       outputPerMTokUsd: settings.prices.openRouterOutputPerMTokUsd,
       keyName: SCRIPT_KEY_NAMES.openrouter,
+      keyRequired: true,
+      baseUrl: "",
+      configured: true,
+    };
+  }
+  if (settings.models.scriptProvider === "local") {
+    const local = settings.models.localModel;
+    const model = local.model.trim();
+    const baseUrl = local.baseUrl.trim();
+    return {
+      provider: "local",
+      providerLabel: SCRIPT_PROVIDER_LABELS.local,
+      model,
+      label: model || "Not configured",
+      vendor: "other",
+      vendorLabel: "Local",
+      inputPerMTokUsd: 0,
+      outputPerMTokUsd: 0,
+      keyName: LOCAL_KEY_ENV,
+      keyRequired: false,
+      baseUrl,
+      configured: Boolean(model && isHttpUrl(baseUrl)),
+    };
+  }
+  if (settings.models.scriptProvider === "custom") {
+    const p = activeCustomProvider(settings);
+    const model = p?.model.trim() ?? "";
+    const baseUrl = p?.baseUrl.trim() ?? "";
+    return {
+      provider: "custom",
+      providerLabel: p?.name ?? SCRIPT_PROVIDER_LABELS.custom,
+      model,
+      label: model || "Not configured",
+      vendor: "other",
+      vendorLabel: p?.name ?? SCRIPT_PROVIDER_LABELS.custom,
+      inputPerMTokUsd: p?.inputPerMTokUsd ?? 0,
+      outputPerMTokUsd: p?.outputPerMTokUsd ?? 0,
+      keyName: p ? customProviderKeyName(p.id) : "",
+      keyRequired: false,
+      baseUrl,
+      configured: Boolean(p && model && isHttpUrl(baseUrl)),
     };
   }
   return {
@@ -158,7 +261,22 @@ export function activeScriptModel(settings: Pick<AppSettings, "models" | "prices
     inputPerMTokUsd: settings.prices.claudeInputPerMTokUsd,
     outputPerMTokUsd: settings.prices.claudeOutputPerMTokUsd,
     keyName: SCRIPT_KEY_NAMES.anthropic,
+    keyRequired: true,
+    baseUrl: "",
+    configured: true,
   };
+}
+
+/** One-line, user-facing reason why the selected writing provider cannot be used yet. */
+export function writingProviderHint(m: ActiveScriptModel): string {
+  if (m.keyRequired) return `${m.keyName} is not set. Add it in Settings → API keys, or switch the writing provider.`;
+  return `${m.providerLabel} is not ready. Set its base URL and model in Settings → Models.`;
+}
+
+/** Short label for cost lines and reports: "DeepSeek V4.1 Flash 1214 (OpenRouter)", "qwen2.5:7b (Local model)", "llama-3.3-70b (Groq)". */
+export function scriptModelDisplay(m: ActiveScriptModel): string {
+  if (m.provider === "anthropic") return m.model;
+  return `${m.label} (${m.providerLabel})`;
 }
 
 /** Estimated USD cost of one writing call from its token usage, using the active provider's unit prices. */

@@ -719,6 +719,25 @@ export function saveSettings(next: AppSettings, db?: DB): AppSettings {
   return valid;
 }
 
+/* ------------------------------ onboarding ------------------------------ */
+
+export interface OnboardingState {
+  completed: boolean;
+  completedAt: number | null;
+}
+
+export function getOnboarding(db?: DB): OnboardingState {
+  const r = plain(d(db).prepare("SELECT value_json FROM settings WHERE key = 'onboarding'").get());
+  const stored = parse<Partial<OnboardingState> | null>(r?.value_json, null);
+  return { completed: stored?.completed === true, completedAt: typeof stored?.completedAt === "number" ? stored.completedAt : null };
+}
+
+export function setOnboarding(next: { completed: boolean }, db?: DB): OnboardingState {
+  const state: OnboardingState = { completed: next.completed, completedAt: next.completed ? Date.now() : null };
+  d(db).prepare("INSERT INTO settings (key, value_json) VALUES ('onboarding', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").run(JSON.stringify(state));
+  return state;
+}
+
 function deepMerge(base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(over)) {

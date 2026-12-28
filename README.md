@@ -21,7 +21,7 @@ Everything runs on your own machine. Your material stays on disk. Nothing is sen
 
 ## Requirements
 
-- **macOS** is the primary platform (developed on macOS on Apple silicon). The engine is plain Node.js and FFmpeg and may run on Linux, but Linux and Windows are untested. The desktop launcher and the system-voice DEMO narration are macOS-only.
+- **macOS** is the primary platform (developed on macOS on Apple silicon). The engine is plain Node.js and FFmpeg and runs on Linux and Windows too, though the maintainer has only tested macOS; a community Windows install test succeeded. The desktop launcher and the system-voice DEMO narration are macOS-only. Platform notes and workarounds are in the [user guide](docs/USAGE.md) ([Türkçe kullanım kılavuzu](docs/USAGE.tr.md)).
 - **Node.js 22.5 or newer** (developed on Node 25).
 - **FFmpeg and ffprobe** on your `PATH` (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian/Ubuntu), or point `FFMPEG_PATH` / `FFPROBE_PATH` at them.
 - Optional: **yt-dlp** for YouTube, Instagram Reels and TikTok URL import (`brew install yt-dlp` or `pipx install yt-dlp`), or set `YTDLP_PATH`.
@@ -37,7 +37,11 @@ cp .env.example .env        # optional: add your API keys
 npm run dev                 # web UI + worker on http://127.0.0.1:3000
 ```
 
-Open <http://127.0.0.1:3000>. By default both processes bind to `127.0.0.1` only and the API rejects non-localhost hosts and cross-site requests. Kumquat has no login and is meant for one person on one machine: **do not expose it to a network or the internet** (see [SECURITY.md](SECURITY.md)).
+Open <http://127.0.0.1:3000>. The first launch opens the **setup wizard**: it checks FFmpeg and the worker, lets you choose free DEMO mode or connect provider keys, and sets your defaults. It can be reopened later from Settings.
+
+New here? Read the **user guide**: [English](docs/USAGE.md) · [Türkçe](docs/USAGE.tr.md).
+
+By default both processes bind to `127.0.0.1` only and the API rejects non-localhost hosts and cross-site requests. Kumquat has no login and is meant for one person on one machine: **do not expose it to a network or the internet** (see [SECURITY.md](SECURITY.md)).
 
 **Optional macOS app icon:** `npm run install:launcher` creates `Kumquat.app` on your Desktop (or pass another folder) that starts the web UI and worker if needed and opens the browser. Stop everything with `npm run stop`.
 
@@ -58,6 +62,8 @@ Either open **Settings → API keys**, paste each key into its box, press **Save
 | `TREG_TOKEN` | TikTok trend research in **Trend Radar** — **your own** treg.to token, not a provider key (treg injects provider credentials server-side) |
 
 Set the **writing provider** in **Settings → Models**: Anthropic (Claude) directly, or OpenRouter with a DeepSeek, MiniMax or custom model. Everything that writes — topic and document drafts, storyboard directions, web research, Polish copy / Fit to duration, translation, AI style drafts and Trend Radar ideas — uses the selected provider and model. DeepSeek and MiniMax presets ship with current OpenRouter prices; custom OpenRouter model IDs and prices can be edited in Settings.
+
+**Local models and other providers.** Settings → Models also connects a **local model** (Ollama, LM Studio, llama.cpp or vLLM through its OpenAI-compatible endpoint, no API key, $0 per token) and **Other providers**: any other OpenAI-compatible API you add yourself (Groq, Together, Mistral, xAI, OpenAI, a self-hosted server…) with its name, base URL, model ID and prices. `Discover models` lists what a local or custom server offers. Web research needs Anthropic or OpenRouter; local and other providers write from the model's own knowledge and flag factual claims for your approval. See the [user guide](docs/USAGE.md) for steps.
 
 **Trend Radar (BYOK).** New to treg? Create a token at [go.treg.to/arda](https://go.treg.to/arda) *(affiliate link)*, run `treg org agent-new kumquat`, and paste it as `TREG_TOKEN`. Calls are billed to your own treg balance (fractions of a cent per lookup, each capped), or to provider keys you connect in treg (TikHub, AnyAPI, ScrapeCreators) so they never touch the treg balance.
 
@@ -106,7 +112,7 @@ src/lib/                   server: db, providers, pipeline steps, importers, bat
 src/remotion/              the one Remotion composition used for preview and final render
 src/worker/                the separate Node process that runs long jobs
 src/app, src/components/   Next.js UI
-docs/                      architecture, decisions, status and model comparison
+docs/                      architecture, decisions, status, user guides and model comparison
 public/                    bundled fonts (with their licences), textures, icon
 samples/                   tracked demo manifests/SRTs and model-comparison images
 scripts/                   dev/stop helpers, launcher, demo render, maintenance scripts

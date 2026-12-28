@@ -69,6 +69,65 @@ test("navigation works and nothing 404s at 1280px", async ({ page }) => {
   }
 });
 
+test("first run: the setup wizard checks the system, saves defaults and opens the first video", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  const before = await (await request.get("/api/settings")).json();
+  try {
+    // Start as a fresh install: the root URL shows the wizard and the app chrome stays hidden.
+    await request.post("/api/onboarding", { data: { completed: false } });
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/setup$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to Kumquat" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Setup progress" })).toHaveAttribute("aria-valuenow", "1");
+    await expect(page.getByRole("link", { name: "Projects" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Get started" }).click();
+
+    // System check reads the real /api/health endpoint.
+    await expect(page.getByRole("heading", { level: 1, name: "System check" })).toBeVisible();
+    await expect(page.getByText(/FFmpeg \d/)).toBeVisible();
+    await expect(page.getByText("Worker online")).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Providers step: DEMO is the free default; choosing live reveals the key fields.
+    await expect(page.getByRole("heading", { level: 1, name: "How do you want to work?" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /DEMO mode/ })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("radio", { name: /Connect providers/ }).click();
+    await expect(page.getByLabel("ANTHROPIC_API_KEY value")).toBeVisible();
+    await expect(page.getByLabel("ANTHROPIC_API_KEY value")).toHaveAttribute("type", "password");
+    await page.getByRole("radio", { name: /DEMO mode/ }).click();
+    await expect(page.getByLabel("ANTHROPIC_API_KEY value")).toHaveCount(0);
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // Defaults are saved before leaving the step.
+    await expect(page.getByRole("heading", { level: 1, name: "Defaults for new videos" })).toBeVisible();
+    await page.getByLabel("Default language").selectOption("tr");
+    await page.getByLabel("Default format").selectOption("16:9");
+    await page.getByLabel("Default length (seconds)").fill("30");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await expect(page.getByRole("heading", { level: 1, name: "You're all set" })).toBeVisible();
+    await expect(page.getByText(/Defaults · Türkçe · 16:9 · 30 s/)).toBeVisible();
+    const saved = await (await request.get("/api/settings")).json();
+    expect(saved.settings.defaults.language).toBe("tr");
+    expect(saved.settings.defaults.format).toBe("16:9");
+    expect(saved.settings.defaults.targetSeconds).toBe(30);
+
+    await page.getByRole("button", { name: "Create my first video" }).click();
+    await expect(page).toHaveURL(/\/new$/);
+    expect((await (await request.get("/api/onboarding")).json()).onboarding.completed).toBe(true);
+
+    // Later visits to the root go straight to the library, and the wizard can be reopened from Settings.
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/projects$/);
+    await page.goto("/settings");
+    await page.getByRole("link", { name: "Setup wizard" }).click();
+    await expect(page).toHaveURL(/\/setup$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to Kumquat" })).toBeVisible();
+  } finally {
+    await request.put("/api/settings", { data: before.settings });
+  }
+});
+
 test("templates: create a template, use it in the wizard, import and delete one", async ({ page }) => {
   await page.goto("/templates");
   await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
@@ -393,8 +452,72 @@ test("settings: keys are entered in masked fields and never shown back", async (
   await expect(page.getByRole("radio", { name: /Anthropic/ })).toBeVisible();
   await expect(page.getByRole("radio", { name: /DeepSeek/ })).toBeVisible();
   await expect(page.getByRole("radio", { name: /MiniMax/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Local model/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Other providers/ })).toBeVisible();
   const api = await (await page.request.get("/api/settings")).text();
   expect(api).not.toMatch(/sk-ant|sk_[a-z0-9]{8}/i);
+});
+
+test("settings: a local model and another OpenAI-compatible provider can be configured", async ({ page, request }) => {
+  const before = await (await request.get("/api/settings")).json();
+  let discoverRequests = 0;
+  await page.route("**/api/settings/writing/models", async (route) => {
+    discoverRequests++;
+    const body = route.request().postDataJSON() as { baseUrl?: string };
+    await route.fulfill({
+      json: { ok: true, models: ["llama3.2:3b", "qwen2.5:7b"], baseUrl: (body.baseUrl ?? "").replace(/\/+$/, ""), detail: "Connected. 2 models found." },
+    });
+  });
+  try {
+    await page.goto("/settings");
+
+    // Local model: any OpenAI-compatible local server, free, no key required.
+    await page.getByRole("radio", { name: /Local model/ }).click();
+    await expect(page.getByLabel("Server base URL")).toHaveValue("http://127.0.0.1:11434/v1");
+    await page.getByLabel("Server base URL").fill("http://127.0.0.1:1234/v1");
+    await expect(page.getByLabel("Model ID", { exact: true })).toHaveValue("");
+    await page.getByRole("button", { name: "Discover models" }).click();
+    await expect(page.getByText("Connected. 2 models found.")).toBeVisible();
+    await page.getByLabel("Discovered models").selectOption("llama3.2:3b");
+    await expect(page.getByLabel("Model ID", { exact: true })).toHaveValue("llama3.2:3b");
+    await expect(page.getByText("KUMQUAT_LOCAL_API_KEY", { exact: true })).toBeVisible();
+
+    // Other providers: add a named OpenAI-compatible provider, a model and its prices.
+    await page.getByRole("radio", { name: /Other providers/ }).click();
+    await expect(page.getByText("Add a provider")).toBeVisible();
+    await page.getByLabel("Provider name", { exact: true }).fill("Groq");
+    await page.getByLabel("Base URL", { exact: true }).fill("https://api.groq.com/openai/v1");
+    await page.getByLabel("Model ID (optional)").fill("llama-3.3-70b-versatile");
+    await page.getByLabel("Input $ / 1M", { exact: true }).fill("0.59");
+    await page.getByLabel("Output $ / 1M", { exact: true }).fill("0.79");
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await expect(page.getByLabel("Active provider")).toHaveValue("groq");
+    await expect(page.getByText("KUMQUAT_PROVIDER_GROQ_API_KEY", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Model ID", { exact: true })).toHaveValue("llama-3.3-70b-versatile");
+
+    // The provider key is write-only and saved to .env the moment it is submitted.
+    const secret = "gsk_e2e_secret_key_1234567890";
+    await page.getByLabel("KUMQUAT_PROVIDER_GROQ_API_KEY value").fill(secret);
+    await page.getByLabel("KUMQUAT_PROVIDER_GROQ_API_KEY value").press("Enter");
+    await expect(page.getByLabel("KUMQUAT_PROVIDER_GROQ_API_KEY value")).toHaveValue("");
+
+    // Provider settings are kept with Save changes; the key is already in .env and is never echoed back.
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("All settings saved")).toBeVisible();
+    const saved = await (await request.get("/api/settings")).json();
+    expect(saved.providerKeys.custom.groq).toBe(true);
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    expect(saved.settings.models.scriptProvider).toBe("custom");
+    expect(saved.settings.models.customProviderId).toBe("groq");
+    expect(saved.settings.models.customProviders[0]).toMatchObject({ id: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", inputPerMTokUsd: 0.59, outputPerMTokUsd: 0.79 });
+    expect(saved.settings.models.localModel).toEqual({ baseUrl: "http://127.0.0.1:1234/v1", model: "llama3.2:3b" });
+    expect(JSON.stringify(saved)).not.toContain(secret);
+    expect(discoverRequests).toBe(1);
+  } finally {
+    await page.unroute("**/api/settings/writing/models");
+    await request.put("/api/settings/keys", { data: { KUMQUAT_PROVIDER_GROQ_API_KEY: null, KUMQUAT_LOCAL_API_KEY: null } });
+    await request.put("/api/settings", { data: before.settings });
+  }
 });
 
 test("settings: sticky save bar and unsaved-changes dialog protect edits", async ({ page }) => {

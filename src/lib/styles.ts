@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 import { getScriptProvider, hasScriptKey } from "./providers/registry";
 import { STYLE_PRESETS, findPreset, setStyleLoader, type StylePreset, type StyleSource } from "@/shared/styles";
 import { StyleInputError, normalizeStyleInput, parseStyleJson, styleInputFromText, type StyleInput } from "@/shared/style-input";
-import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
+import { activeScriptModel, scriptTokenCostUsd, writingProviderHint } from "@/shared/llm-models";
 import { STYLE_IDS, type AppSettings } from "@/shared/types";
 
 interface Row {
@@ -164,7 +164,15 @@ export async function draftStyle(args: { name: string; description: string; ai: 
     return { input, preset, warnings, costUsd: 0, aiAssisted: false };
   }
   const scriptModel = activeScriptModel(args.settings);
-  if (!hasScriptKey(args.settings)) throw new ApiError(400, `Improving a style with AI needs ${scriptModel.keyName} (${scriptModel.providerLabel}) in Settings. “Use my words” works without it.`, "missing_key");
+  if (!hasScriptKey(args.settings)) {
+    throw new ApiError(
+      400,
+      scriptModel.keyRequired
+        ? `Improving a style with AI needs ${scriptModel.keyName} (${scriptModel.providerLabel}) in Settings. “Use my words” works without it.`
+        : `Improving a style with AI needs a ready writing provider. ${writingProviderHint(scriptModel)} “Use my words” works without it.`,
+      "missing_key",
+    );
+  }
   const provider = getScriptProvider({ demo: false, settings: args.settings, requireReal: true });
   if (!provider.draftStyle) throw new ApiError(400, `${scriptModel.providerLabel} cannot draft styles.`, "missing_key");
   const out = await provider.draftStyle({ name: args.name, description, builtIns: STYLE_IDS.map((id) => ({ id, name: STYLE_PRESETS[id].name, tagline: STYLE_PRESETS[id].tagline })), signal: args.signal });

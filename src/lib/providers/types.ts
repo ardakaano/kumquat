@@ -1,5 +1,6 @@
 import type { BuiltinStyleId, Claim, Language, Motion, StyleId, WordTiming } from "@/shared/types";
 import type { TrendSignalSummary, VideoIdea } from "@/shared/trends";
+import { isProviderKeyEnvName } from "@/shared/llm-models";
 
 export class ProviderError extends Error {
   constructor(
@@ -227,7 +228,7 @@ export interface TranscriptionProvider {
 
 export type KeyName = "ANTHROPIC_API_KEY" | "OPENROUTER_API_KEY" | "FAL_KEY" | "ELEVENLABS_API_KEY" | "TREG_TOKEN";
 
-export function keyPresent(name: KeyName): boolean {
+export function keyPresent(name: string): boolean {
   return Boolean(process.env[name]?.trim());
 }
 
@@ -244,7 +245,7 @@ export function keyStatus() {
 /** Redacts anything resembling a credential from log/error text. */
 export function redact(text: string): string {
   let out = text;
-  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY", "TREG_TOKEN"] as const) {
+  for (const name of ["ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "FAL_KEY", "ELEVENLABS_API_KEY", "TREG_TOKEN", ...Object.keys(process.env).filter(isProviderKeyEnvName)]) {
     const v = process.env[name];
     if (v && v.length > 6) out = out.split(v).join("[redacted]");
   }

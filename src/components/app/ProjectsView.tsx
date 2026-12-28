@@ -10,12 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { api, mediaUrl, useApi } from "@/components/common/api";
+import { createDemoProject } from "@/components/common/demo";
 import { DemoBadge, EmptyState, ErrorNote, PageHeader, Segmented, Spinner, StatusChip } from "@/components/common/ui";
 import { formatDuration, formatUsd, LANGUAGE_LABEL, timeAgo } from "@/shared/format";
 import { isRunning } from "@/shared/state";
 import { getPreset } from "@/shared/styles";
 import { useStyles } from "@/components/common/styles";
-import { sampleFor } from "@/shared/samples";
 import type { Format, InputMode, Language, ProjectStatus, StyleId } from "@/shared/types";
 
 interface Card {
@@ -39,27 +39,6 @@ interface Card {
 }
 
 const MODE_LABEL: Record<InputMode, string> = { topic: "Topic", script: "Script", document: "Document", url: "URL", audio: "Audio" };
-
-export async function createDemoProject(language: Language) {
-  const sample = sampleFor(language);
-  const created = await api<{ project: { id: string } }>("/api/projects", {
-    method: "POST",
-    json: {
-      mode: "script",
-      title: sample.title,
-      language: sample.language,
-      style: sample.style,
-      format: "9:16",
-      targetSeconds: 45,
-      demo: true,
-      keepScript: true,
-      scriptText: sample.script,
-      options: { hookTitle: true },
-    },
-  });
-  await api(`/api/projects/${created.project.id}/actions`, { method: "POST", json: { action: "approve_script" } });
-  return created.project.id;
-}
 
 function Thumb({ card }: { card: Card }) {
   const src = mediaUrl(card.id, card.previewAssetId);

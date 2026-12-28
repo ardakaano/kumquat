@@ -7,7 +7,7 @@ import { CACHE_DIR, ensureDir } from "./paths";
 import { getScriptProvider, hasScriptKey } from "./providers/registry";
 import { redact } from "./providers/types";
 import { callTregTool, TregError, tregConfigured, TREG_AFFILIATE_URL } from "./treg";
-import { activeScriptModel, scriptTokenCostUsd } from "@/shared/llm-models";
+import { activeScriptModel, scriptTokenCostUsd, writingProviderHint } from "@/shared/llm-models";
 import {
   trendSignalSummary,
   type TrendCostCall,
@@ -245,7 +245,13 @@ export async function researchTrends(input: ResearchTrendsInput): Promise<TrendR
     );
   }
   if (!hasScriptKey(settings)) {
-    throw new ApiError(400, `Trend ideas need a writing model key: ${model.keyName} for ${model.providerLabel}. Add it in Settings first.`, "missing_key");
+    throw new ApiError(
+      400,
+      model.keyRequired
+        ? `Trend ideas need a writing model key: ${model.keyName} for ${model.providerLabel}. Add it in Settings first.`
+        : `Trend ideas need a ready writing provider. ${writingProviderHint(model)}`,
+      "missing_key",
+    );
   }
   const provider = getScriptProvider({ demo: false, settings, requireReal: true });
   if (!provider.suggestTrendIdeas) {

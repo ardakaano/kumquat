@@ -146,12 +146,29 @@ export function parseVideoIdeasLoose(text: string): { ideas: VideoIdea[] } | nul
 
 export interface OpenRouterConfig {
   model: string;
+  /** Explicit API key. When omitted, the key is read from `apiKeyEnv` (default OPENROUTER_API_KEY). */
   apiKey?: string;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   appUrl?: string;
   appTitle?: string;
+  /** Provider id used in errors and pipeline provenance. Defaults to "openrouter". */
+  providerId?: string;
+  /** Human-readable provider name used in error messages. Defaults to "OpenRouter". */
+  providerLabel?: string;
+  /** Env var that holds the API key. Defaults to OPENROUTER_API_KEY. */
+  apiKeyEnv?: string;
+  /** Set to false for providers that need no key (local servers, self-hosted endpoints). Defaults to true. */
+  keyRequired?: boolean;
+  /** Send OpenRouter's web-search plugin in research calls and parse URL annotations. Defaults to false for non-OpenRouter providers. */
+  webSearch?: boolean;
+  /**
+   * Ask for a strict `response_format: json_schema` first (OpenRouter / Anthropic style). Set to false for local servers and
+   * arbitrary other providers, which often reject or ignore it: they get the JSON schema in the prompt instead.
+   * Defaults to true.
+   */
+  structuredOutputs?: boolean;
 }
 
 interface Citation {
@@ -162,10 +179,6 @@ interface Citation {
 interface Plugin {
   id: string;
   [key: string]: unknown;
-}
-
-function toProviderError(e: unknown): ProviderError {
-  return e instanceof ProviderError ? e : networkError("OpenRouter", e);
 }
 
 function isHttpUrl(u: string) {
@@ -221,23 +234,34 @@ function jsonSchemaFor(schema: z.ZodType): Record<string, unknown> {
   return json;
 }
 
-function fail(res: Response, text: string): never {
-  // OpenRouter passes provider errors through with their original status; errorFromStatus maps them to an actionable kind.
-  throw errorFromStatus("OpenRouter", res.status, text);
-}
-
 /**
- * OpenRouter adapter: any OpenRouter model (DeepSeek, MiniMax, others) through the OpenAI-compatible
- * /chat/completions endpoint. Structured calls ask for a JSON schema and fall back to schema-in-prompt
- * for endpoints that do not support structured outputs. Research uses OpenRouter's web plugin and only
- * cites URLs returned in the response annotations.
+ * OpenAI-compatible adapter: OpenRouter (DeepSeek, MiniMax, others), a local server (Ollama, LM Studio,
+ * llama.cpp, vLLM) or any user-added "Other provider" through the /chat/completions endpoint.
+ * Structured calls ask for a JSON schema and fall back to schema-in-prompt for endpoints that do not
+ * support structured outputs. Web research is only available on OpenRouter (its web plugin) and Anthropic.
  */
 export class OpenRouterScriptProvider implements ScriptProvider {
-  readonly id = "openrouter";
+  readonly id: string;
   readonly model: string;
+  private readonly label: string;
 
   constructor(private cfg: OpenRouterConfig) {
+    this.id = cfg.providerId ?? "openrouter";
+    this.label = cfg.providerLabel ?? "OpenRouter";
     this.model = cfg.model;
+  }
+
+  /** OpenRouter-only request fields (web plugin, usage accounting, app headers) go to OpenRouter itself only. */
+  private get isOpenRouter() {
+    return this.id === "openrouter";
+  }
+
+  private get webSearch() {
+    return this.cfg.webSearch ?? this.isOpenRouter;
+  }
+
+  private get apiKeyEnv() {
+    return this.cfg.apiKeyEnv ?? "OPENROUTER_API_KEY";
   }
 
   private get baseUrl() {
@@ -249,18 +273,29 @@ export class OpenRouterScriptProvider implements ScriptProvider {
   }
 
   private key(): string {
-    const key = this.cfg.apiKey ?? process.env.OPENROUTER_API_KEY;
-    if (!key) throw new ProviderError("OPENROUTER_API_KEY is not set. Add it to .env or switch the writing provider to Anthropic.", "openrouter", "auth");
-    return key;
+    const key = (this.cfg.apiKey ?? process.env[this.apiKeyEnv] ?? "").trim();
+    if (key) return key;
+    if (this.cfg.keyRequired === false) return "";
+    throw new ProviderError(`${this.label}: ${this.apiKeyEnv} is not set. Add it to .env or switch the writing provider in Settings.`, this.id, "auth");
+  }
+
+  private err(e: unknown): ProviderError {
+    return e instanceof ProviderError ? e : networkError(this.label, e);
+  }
+
+  private fail(res: Response, text: string): never {
+    // OpenAI-compatible providers pass their own errors through; errorFromStatus maps them to an actionable kind.
+    throw errorFromStatus(this.label, res.status, text);
   }
 
   private async raw(body: Record<string, unknown>, signal?: AbortSignal): Promise<{ res: Response; text: string }> {
-    const headers: Record<string, string> = {
-      Authorization: `Bearer ${this.key()}`,
-      "Content-Type": "application/json",
-      "X-Title": this.cfg.appTitle ?? "Kumquat",
-    };
-    if (this.cfg.appUrl) headers["HTTP-Referer"] = this.cfg.appUrl;
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const key = this.key();
+    if (key) headers.Authorization = `Bearer ${key}`;
+    if (this.isOpenRouter) {
+      headers["X-Title"] = this.cfg.appTitle ?? "Kumquat";
+      if (this.cfg.appUrl) headers["HTTP-Referer"] = this.cfg.appUrl;
+    }
     const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers,
@@ -275,14 +310,14 @@ export class OpenRouterScriptProvider implements ScriptProvider {
     try {
       data = JSON.parse(attempt.text);
     } catch {
-      throw new ProviderError("OpenRouter returned a non-JSON response.", "openrouter", "bad_request");
+      throw new ProviderError(`${this.label} returned a non-JSON response.`, this.id, "bad_request");
     }
     const parsed = ChatResponseSchema.safeParse(data);
     if (!parsed.success) {
-      // OpenRouter can answer HTTP 200 with {"error": {...}} when the upstream provider fails mid-request.
+      // OpenRouter can answer HTTP 200 with {"error": {...}} when the upstream provider fails mid-request; some local servers do the same.
       const upstream = (data as { error?: { message?: unknown } | null } | null)?.error?.message;
-      if (typeof upstream === "string" && upstream.trim()) throw new ProviderError(`OpenRouter error: ${upstream.trim()}`, "openrouter", "bad_request");
-      throw new ProviderError("OpenRouter returned an unexpected response.", "openrouter", "bad_request");
+      if (typeof upstream === "string" && upstream.trim()) throw new ProviderError(`${this.label} error: ${upstream.trim()}`, this.id, "bad_request");
+      throw new ProviderError(`${this.label} returned an unexpected response.`, this.id, "bad_request");
     }
     const choice = parsed.data.choices[0];
     return {
@@ -303,13 +338,18 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       { role: "system", content: args.system },
       { role: "user", content: args.user },
     ];
-    const body: Record<string, unknown> = { model: this.model, messages, max_tokens: args.maxTokens, usage: { include: true } };
+    const body: Record<string, unknown> = {
+      model: this.model,
+      messages,
+      max_tokens: args.maxTokens,
+      ...(this.isOpenRouter ? { usage: { include: true } } : {}),
+    };
     if (args.plugins?.length) body.plugins = args.plugins;
     const attempt = await this.raw(body, args.signal);
-    if (!attempt.res.ok) fail(attempt.res, attempt.text);
+    if (!attempt.res.ok) this.fail(attempt.res, attempt.text);
     const parsed = this.parse(attempt);
     const text = messageText(parsed.message).trim();
-    if (!text) throw new ProviderError("OpenRouter returned an empty response.", "openrouter", "bad_request");
+    if (!text) throw new ProviderError(`${this.label} returned an empty response.`, this.id, "bad_request");
     return { text, usage: parsed.usage, citations: citationsOf(parsed.message) };
   }
 
@@ -327,7 +367,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
     const jsonSchema = jsonSchemaFor(args.schema);
     const base: Record<string, unknown> = {
       model: this.model,
-      usage: { include: true },
+      ...(this.isOpenRouter ? { usage: { include: true } } : {}),
       ...(args.plugins?.length ? { plugins: args.plugins } : {}),
     };
     const messages = (system: string) => [
@@ -348,14 +388,16 @@ export class OpenRouterScriptProvider implements ScriptProvider {
     });
 
     let maxTokens = args.maxTokens;
-    let usedFormat = true;
-    let attempt = await this.raw(formattedBody(maxTokens), args.signal);
-    if (!attempt.res.ok) {
+    let usedFormat = this.cfg.structuredOutputs !== false;
+    let attempt = await this.raw(usedFormat ? formattedBody(maxTokens) : plainBody(maxTokens), args.signal);
+    if (!attempt.res.ok && usedFormat) {
       const formatRejected = attempt.res.status === 400 || attempt.res.status === 422 || attempt.res.status === 404;
-      if (!(formatRejected && /response_format|json_schema|structured|schema|response format/i.test(attempt.text))) fail(attempt.res, attempt.text);
+      if (!(formatRejected && /response_format|json_schema|structured|schema|response format/i.test(attempt.text))) this.fail(attempt.res, attempt.text);
       usedFormat = false;
       attempt = await this.raw(plainBody(maxTokens), args.signal);
-      if (!attempt.res.ok) fail(attempt.res, attempt.text);
+      if (!attempt.res.ok) this.fail(attempt.res, attempt.text);
+    } else if (!attempt.res.ok) {
+      this.fail(attempt.res, attempt.text);
     }
 
     let lastError = "the response did not match the required schema";
@@ -371,7 +413,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
           lastError = e instanceof Error ? e.message : String(e);
         }
       } else {
-        lastError = "OpenRouter returned an empty response";
+        lastError = `${this.label} returned an empty response`;
       }
 
       const truncated = parsed.finishReason === "length";
@@ -382,7 +424,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
         maxTokens = bigger;
         lastError = `the response hit the ${args.maxTokens}-token output limit before the JSON was complete`;
         attempt = await this.raw(usedFormat ? formattedBody(maxTokens) : plainBody(maxTokens), args.signal);
-        if (!attempt.res.ok) fail(attempt.res, attempt.text);
+        if (!attempt.res.ok) this.fail(attempt.res, attempt.text);
         continue;
       }
       if (text && args.salvage) {
@@ -398,13 +440,13 @@ export class OpenRouterScriptProvider implements ScriptProvider {
         // A model ignored the structured-output hint; ask again without response_format, with the schema in the prompt.
         usedFormat = false;
         attempt = await this.raw(plainBody(maxTokens), args.signal);
-        if (!attempt.res.ok) fail(attempt.res, attempt.text);
+        if (!attempt.res.ok) this.fail(attempt.res, attempt.text);
         continue;
       }
       if (truncated) lastError = `the response was cut off at the ${maxTokens}-token output limit before the JSON was complete`;
       break;
     }
-    throw new ProviderError(`OpenRouter returned an invalid structured response: ${lastError}`, "openrouter", "bad_request");
+    throw new ProviderError(`${this.label} returned an invalid structured response: ${lastError}`, this.id, "bad_request");
   }
 
   async directScenes(req: DirectScenesRequest) {
@@ -439,7 +481,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       });
       return { directions, usage };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 
@@ -459,7 +501,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       user: prompt,
       maxTokens: 4000,
       signal: req.signal,
-      plugins: [{ id: "web", max_results: 5 }],
+      plugins: this.webSearch ? [{ id: "web", max_results: 5 }] : undefined,
     });
     const sources = new Map<string, Citation>();
     for (const c of res.citations) sources.set(normalizeUrl(c.url), c);
@@ -471,7 +513,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       let usage: Usage = {};
       let sources: Citation[] = [];
       let material = req.sourceText?.split(/\s+/).slice(0, 24000).join(" ") ?? "";
-      if (req.kind === "topic" && req.research) {
+      if (req.kind === "topic" && req.research && this.webSearch) {
         const r = await this.research(req);
         material = r.notes;
         sources = r.sources;
@@ -516,7 +558,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
         usage: { inputTokens: (usage.inputTokens ?? 0) + (draftUsage.inputTokens ?? 0), outputTokens: (usage.outputTokens ?? 0) + (draftUsage.outputTokens ?? 0) },
       };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 
@@ -534,10 +576,10 @@ export class OpenRouterScriptProvider implements ScriptProvider {
         schema: RewriteSchema,
         signal: req.signal,
       });
-      if (!value.script.trim()) throw new ProviderError("OpenRouter returned an empty rewrite.", "openrouter", "bad_request");
+      if (!value.script.trim()) throw new ProviderError(`${this.label} returned an empty rewrite.`, this.id, "bad_request");
       return { script: value.script.trim(), usage };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 
@@ -555,7 +597,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       });
       return { ideas: value.ideas, usage };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 
@@ -582,7 +624,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       });
       return { style: value, usage };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 
@@ -592,7 +634,7 @@ export class OpenRouterScriptProvider implements ScriptProvider {
       const res = await this.completeText({ system, user: req.text, maxTokens: 4096, signal: req.signal });
       return { text: res.text, usage: res.usage };
     } catch (e) {
-      throw toProviderError(e);
+      throw this.err(e);
     }
   }
 }
