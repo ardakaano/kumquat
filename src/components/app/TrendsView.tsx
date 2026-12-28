@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { ArrowRight, ExternalLink, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, ChevronRight, ExternalLink, Loader2, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { api, useApi } from "@/components/common/api";
@@ -19,6 +20,7 @@ import {
   type TrendIndustry,
   type TrendRegion,
   type TrendReport,
+  type TrendReportSummary,
   type TrendSource,
   type VideoIdea,
 } from "@/shared/trends";
@@ -30,7 +32,7 @@ interface TrendsPayload {
   regions: { value: TrendRegion; label: string }[];
   industries: { value: TrendIndustry; label: string }[];
   estimates: { withVideosUsd: number; withoutVideosUsd: number };
-  lastReport: TrendReport | null;
+  reports: TrendReportSummary[];
 }
 
 function compact(n: number | null): string {
@@ -178,27 +180,125 @@ function IdeaCard({ idea, index, disabled, creating, onCreate }: { idea: VideoId
   );
 }
 
+function summaryOf(r: TrendReport): TrendReportSummary {
+  return {
+    id: r.id,
+    createdAt: r.createdAt,
+    query: r.query,
+    region: r.region,
+    industry: r.industry,
+    language: r.language,
+    ideaCount: r.ideas.length,
+    warningCount: r.warnings.length,
+    totalUsd: r.costs.totalUsd,
+    model: r.model.label,
+  };
+}
+
+function ReportView({ report, creating, onCreate }: { report: TrendReport; creating: number | null; onCreate: (idea: VideoIdea, index: number) => void }) {
+  return (
+    <div className="space-y-6">
+      {report.warnings.length ? (
+        <Note tone="warn">
+          <ul className="list-disc space-y-0.5 pl-4">
+            {report.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </Note>
+      ) : null}
+
+      <Signals report={report} />
+
+      {report.ideas.length ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 className="display text-[24px] leading-tight">Video ideas <span className="font-sans text-[13px] font-normal text-muted-foreground">· {report.ideas.length} from {report.model.providerLabel} ({report.model.label})</span></h3>
+              <p className="mt-1 text-[12.5px] text-muted-foreground">Grounded in the signals above. Check facts and tone before producing; “Create draft project” opens a Topic-to-Video draft with these fields filled in.</p>
+            </div>
+            <Sparkles className="size-5 text-lilac" aria-hidden />
+          </div>
+          {report.ideas.map((idea, i) => (
+            <IdeaCard key={`${i}-${idea.title}`} idea={idea} index={i} disabled={creating !== null} creating={creating === i} onCreate={() => onCreate(idea, i)} />
+          ))}
+        </section>
+      ) : (
+        <Note tone="warn">No ideas were generated for this report. The trend signals above were still collected; check the warning and try again.</Note>
+      )}
+
+      <details className="rounded-xl border border-border bg-background p-3 text-[12px] text-muted-foreground">
+        <summary className="cursor-pointer">Cost breakdown ({report.costs.calls.length} treg calls)</summary>
+        <ul className="mt-2 space-y-1">
+          {report.costs.calls.map((c, i) => (
+            <li key={`${c.tool}-${i}`} className="flex flex-wrap items-baseline justify-between gap-2">
+              <span>{c.label} <span className="font-mono text-[10.5px] text-muted-foreground/70">{c.tool}</span></span>
+              <span className={cn("tabular-nums", !c.ok && "text-warning")}>{c.ok ? formatUsdPrecise(c.costUsd) : `failed${c.costUsd ? ` · ${formatUsdPrecise(c.costUsd)}` : ""}`}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[11px]">treg amounts come from X-Treg-Cost-Micro response headers (actual). Model amount is estimated from token usage and the prices in Settings.</p>
+      </details>
+    </div>
+  );
+}
+
 export function TrendsView() {
-  const router = useRouter();
   const { data, error, loading } = useApi<TrendsPayload>("/api/trends");
+  if (error && !data) return <div className="p-8"><ErrorNote>Could not load Trend Radar: {error}</ErrorNote></div>;
+  if (loading || !data) return <div className="flex items-center gap-2 p-10 text-sm text-muted-foreground"><Spinner /> Loading Trend Radar…</div>;
+  return <TrendsPage data={data} />;
+}
+
+function TrendsPage({ data }: { data: TrendsPayload }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState<TrendRegion>("TR");
   const [industry, setIndustry] = useState<TrendIndustry>("");
   const [includeVideos, setIncludeVideos] = useState(true);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [reports, setReports] = useState<TrendReportSummary[]>(data.reports);
   const [report, setReport] = useState<TrendReport | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [creating, setCreating] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (data?.lastReport && !report) setReport(data.lastReport);
-  }, [data, report]);
-
-  if (error && !data) return <div className="p-8"><ErrorNote>Could not load Trend Radar: {error}</ErrorNote></div>;
-  if (loading || !data) return <div className="flex items-center gap-2 p-10 text-sm text-muted-foreground"><Spinner /> Loading Trend Radar…</div>;
+  const [pendingDelete, setPendingDelete] = useState<TrendReportSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const ready = data.treg.configured && data.llm.ready;
   const estimateUsd = includeVideos ? data.estimates.withVideosUsd : data.estimates.withoutVideosUsd;
+
+  async function confirmDelete() {
+    const target = pendingDelete;
+    if (!target || deleting) return;
+    setDeleting(true);
+    try {
+      const out = await api<{ reports: TrendReportSummary[] }>(`/api/trends/reports/${encodeURIComponent(target.id)}`, { method: "DELETE" });
+      setReports(out.reports);
+      if (report?.id === target.id) setReport(null);
+      setPendingDelete(null);
+      toast.success("Report deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete the report.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function openReport(id: string) {
+    if (openingId) return;
+    if (report?.id === id) {
+      setReport(null);
+      return;
+    }
+    setOpeningId(id);
+    try {
+      const out = await api<{ report: TrendReport }>(`/api/trends/reports/${encodeURIComponent(id)}`);
+      setReport(out.report);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not open that report.");
+    } finally {
+      setOpeningId(null);
+    }
+  }
 
   async function research(e: FormEvent) {
     e.preventDefault();
@@ -208,8 +308,9 @@ export function TrendsView() {
     try {
       const out = await api<{ report: TrendReport }>("/api/trends/research", { method: "POST", json: { query: query.trim(), region, industry, includeVideos } });
       setReport(out.report);
+      setReports((prev) => [summaryOf(out.report), ...prev.filter((r) => r.id !== out.report.id)].slice(0, 30));
       if (out.report.ideas.length) toast.success(`${out.report.ideas.length} video ideas ready`);
-      else toast.warning("Trends were collected, but idea generation failed. See the warnings below.");
+      else toast.warning("Trends were collected, but idea generation failed. See the warnings in the report.");
     } catch (err) {
       setFailure(err instanceof Error ? err.message : "Trend research failed.");
     } finally {
@@ -226,10 +327,10 @@ export function TrendsView() {
         json: {
           mode: "topic",
           title: idea.title.slice(0, 100),
-          language: data!.defaults.language,
+          language: data.defaults.language,
           style: idea.styleId,
-          format: data!.defaults.format,
-          targetSeconds: data!.defaults.targetSeconds,
+          format: data.defaults.format,
+          targetSeconds: data.defaults.targetSeconds,
           demo: false,
           keepScript: false,
           source: { topic: idea.topic, angle: idea.angle, audience: idea.audience, research: false },
@@ -318,64 +419,125 @@ export function TrendsView() {
           </form>
         </section>
 
-        {report ? (
-          <div className="space-y-6" aria-live="polite">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="eyebrow mb-1">Latest report · {dateLabel(report.createdAt)}</div>
-                <h2 className="text-[20px] font-semibold tracking-tight">“{report.query}” <span className="font-normal text-muted-foreground">· {TREND_REGION_LABELS[report.region] ?? report.region} · {TREND_INDUSTRY_LABELS[report.industry] ?? report.industry}</span></h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
-                <span className="rounded-full border border-border bg-background px-2.5 py-1">treg {formatUsdPrecise(report.costs.tregUsd)}</span>
-                <span className="rounded-full border border-border bg-background px-2.5 py-1">model {formatUsdPrecise(report.costs.llmUsd)}</span>
-                <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-lilac">total {formatUsdPrecise(report.costs.totalUsd)}</span>
-              </div>
+        <section className="panel p-5 lg:p-6" aria-labelledby="trend-history-title">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="trend-history-title" className="text-[15px] font-semibold tracking-tight">Report history</h2>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">Saved on this computer. Pick a report to open it; nothing is pinned to the page.</p>
             </div>
-
-            {report.warnings.length ? (
-              <Note tone="warn">
-                <ul className="list-disc space-y-0.5 pl-4">
-                  {report.warnings.map((w, i) => <li key={i}>{w}</li>)}
-                </ul>
-              </Note>
-            ) : null}
-
-            <Signals report={report} />
-
-            {report.ideas.length ? (
-              <section className="space-y-4">
-                <div className="flex flex-wrap items-end justify-between gap-2">
-                  <div>
-                    <h2 className="display text-[24px] leading-tight">Video ideas <span className="font-sans text-[13px] font-normal text-muted-foreground">· {report.ideas.length} from {report.model.providerLabel} ({report.model.label})</span></h2>
-                    <p className="mt-1 text-[12.5px] text-muted-foreground">Grounded in the signals above. Check facts and tone before producing; “Create draft project” opens a Topic-to-Video draft with these fields filled in.</p>
-                  </div>
-                  <Sparkles className="size-5 text-lilac" aria-hidden />
-                </div>
-                {report.ideas.map((idea, i) => (
-                  <IdeaCard key={`${i}-${idea.title}`} idea={idea} index={i} disabled={creating !== null} creating={creating === i} onCreate={() => void createDraft(idea, i)} />
-                ))}
-              </section>
-            ) : (
-              <Note tone="warn">No ideas were generated for this report. The trend signals above were still collected; check the warning and try again.</Note>
-            )}
-
-            <details className="rounded-xl border border-border bg-background p-3 text-[12px] text-muted-foreground">
-              <summary className="cursor-pointer">Cost breakdown ({report.costs.calls.length} treg calls)</summary>
-              <ul className="mt-2 space-y-1">
-                {report.costs.calls.map((c, i) => (
-                  <li key={`${c.tool}-${i}`} className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span>{c.label} <span className="font-mono text-[10.5px] text-muted-foreground/70">{c.tool}</span></span>
-                    <span className={cn("tabular-nums", !c.ok && "text-warning")}>{c.ok ? formatUsdPrecise(c.costUsd) : `failed${c.costUsd ? ` · ${formatUsdPrecise(c.costUsd)}` : ""}`}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-[11px]">treg amounts come from X-Treg-Cost-Micro response headers (actual). Model amount is estimated from token usage and the prices in Settings.</p>
-            </details>
+            <span className="text-[11.5px] text-muted-foreground">{reports.length} saved</span>
           </div>
-        ) : (
-          <Note>No report yet. Enter a niche above and press <b className="text-foreground/80">Research trends & suggest ideas</b>. Nothing is called until you click.</Note>
-        )}
+
+          {reports.length ? (
+            <ul className="-mx-2 mt-3 divide-y divide-border">
+              {reports.map((r, i) => {
+                const active = report?.id === r.id;
+                return (
+                  <li key={r.id} className={cn("group flex items-center gap-1 rounded-lg pr-1 transition-colors hover:bg-muted/50", active && "bg-primary/5")}>
+                    <button
+                      type="button"
+                      onClick={() => void openReport(r.id)}
+                      aria-current={active ? "true" : undefined}
+                      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-[13.5px] font-medium text-foreground">{r.query}</span>
+                          {i === 0 ? <span className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-lilac">Latest</span> : null}
+                        </span>
+                        <span className="mt-0.5 block text-[11.5px] text-muted-foreground">
+                          {dateLabel(r.createdAt)} · {TREND_REGION_LABELS[r.region] ?? r.region}{r.industry ? ` · ${TREND_INDUSTRY_LABELS[r.industry] ?? r.industry}` : ""} · {r.model}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                        {r.warningCount ? <span className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">{r.warningCount} warning{r.warningCount === 1 ? "" : "s"}</span> : null}
+                        <span className="rounded-full border border-border bg-background px-2 py-0.5">{r.ideaCount} idea{r.ideaCount === 1 ? "" : "s"}</span>
+                        <span className="rounded-full border border-border bg-background px-2 py-0.5 tabular-nums">{formatUsdPrecise(r.totalUsd)}</span>
+                        {openingId === r.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ChevronRight className="size-4 opacity-40 transition-opacity group-hover:opacity-100" aria-hidden />}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(r)}
+                      aria-label={`Delete report “${r.query}”`}
+                      title="Delete report"
+                      className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 transition-colors hover:bg-destructive/10 hover:text-destructive hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <Trash2 className="size-3.5" aria-hidden />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-4 text-[12.5px] text-muted-foreground">No report yet. Enter a niche above and press <b className="text-foreground/80">Research trends & suggest ideas</b>. Nothing is called until you click.</p>
+          )}
+        </section>
       </div>
+
+      <Dialog
+        open={report !== null}
+        onOpenChange={(open) => {
+          if (!open) setReport(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[90vh] w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-[1040px]">
+          {report ? (
+            <>
+              <div className="border-b border-border px-6 py-4 pr-14">
+                <div className="eyebrow mb-1">Report · {dateLabel(report.createdAt)}</div>
+                <DialogTitle className="font-sans text-[19px] font-semibold leading-snug tracking-tight">
+                  “{report.query}” <span className="font-normal text-muted-foreground">· {TREND_REGION_LABELS[report.region] ?? report.region} · {TREND_INDUSTRY_LABELS[report.industry] ?? report.industry}</span>
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Saved TikTok trend signals and video ideas for {report.query} ({dateLabel(report.createdAt)}).
+                </DialogDescription>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
+                  <span className="rounded-full border border-border bg-background px-2.5 py-1">treg {formatUsdPrecise(report.costs.tregUsd)}</span>
+                  <span className="rounded-full border border-border bg-background px-2.5 py-1">model {formatUsdPrecise(report.costs.llmUsd)}</span>
+                  <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-lilac">total {formatUsdPrecise(report.costs.totalUsd)}</span>
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5" aria-live="polite">
+                <ReportView report={report} creating={creating} onCreate={(idea, i) => void createDraft(idea, i)} />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/30 px-6 py-3 text-[11.5px] text-muted-foreground">
+                <span>“Create draft project” opens a Topic-to-Video draft from an idea.</span>
+                <DialogClose render={<Button variant="outline" size="sm" />}>Close</DialogClose>
+              </div>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {pendingDelete ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Delete this report?</DialogTitle>
+                <DialogDescription>
+                  “{pendingDelete.query}” ({dateLabel(pendingDelete.createdAt)}) will be removed from the local report history. Its signals and ideas cannot be recovered afterwards.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setPendingDelete(null)} disabled={deleting}>Cancel</Button>
+                <Button type="button" variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>
+                  {deleting ? <Loader2 className="size-4 animate-spin" data-icon="inline-start" /> : <Trash2 className="size-4" data-icon="inline-start" />}
+                  {deleting ? "Deleting…" : "Delete report"}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

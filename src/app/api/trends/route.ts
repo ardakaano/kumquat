@@ -1,7 +1,7 @@
 import { handle, json } from "@/lib/api";
 import { getSettings } from "@/lib/db/repo";
 import { hasScriptKey } from "@/lib/providers/registry";
-import { readLastTrendReport } from "@/lib/trends";
+import { listTrendReports } from "@/lib/trends";
 import { TREG_AFFILIATE_URL, tregConfigured } from "@/lib/treg";
 import { activeScriptModel } from "@/shared/llm-models";
 import {
@@ -13,7 +13,7 @@ import {
   trendDataEstimateUsd,
 } from "@/shared/trends";
 
-/** Everything the Trend Radar page needs before a run: key readiness, choices, caps and the last report. */
+/** Everything the Trend Radar page needs before a run: key readiness, choices, caps and the saved-report history. */
 export const GET = handle(async () => {
   const settings = getSettings();
   const model = activeScriptModel(settings);
@@ -25,6 +25,6 @@ export const GET = handle(async () => {
     industries: TREND_INDUSTRIES.map((value) => ({ value, label: TREND_INDUSTRY_LABELS[value] })),
     estimate: TREND_REPORT_ESTIMATE,
     estimates: { withVideosUsd: trendDataEstimateUsd(true), withoutVideosUsd: trendDataEstimateUsd(false) },
-    lastReport: readLastTrendReport(),
+    reports: listTrendReports(),
   });
 });

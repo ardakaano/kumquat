@@ -15,6 +15,7 @@ import {
   type TrendIndustry,
   type TrendRegion,
   type TrendReport,
+  type TrendReportSummary,
   type TrendSearchTerm,
   type TrendSound,
   type TrendSource,
@@ -332,24 +333,149 @@ export async function researchTrends(input: ResearchTrendsInput): Promise<TrendR
 /* ------------------------------ persistence ------------------------------ */
 
 const LAST_REPORT_PATH = path.join(CACHE_DIR, "trends-latest.json");
+const REPORTS_DIR = path.join(CACHE_DIR, "trends");
+const MAX_SAVED_REPORTS = 30;
 
+function isTrendReport(raw: unknown): raw is TrendReport {
+  if (!raw || typeof raw !== "object") return false;
+  const r = raw as Partial<TrendReport>;
+  return (
+    typeof r.id === "string" &&
+    typeof r.query === "string" &&
+    typeof r.createdAt === "number" &&
+    typeof r.region === "string" &&
+    typeof r.industry === "string" &&
+    typeof r.language === "string" &&
+    !!r.sources &&
+    typeof r.sources === "object" &&
+    !!r.costs &&
+    typeof r.costs === "object" &&
+    !!r.model &&
+    typeof r.model === "object" &&
+    Array.isArray(r.ideas) &&
+    Array.isArray(r.warnings)
+  );
+}
+
+function writeJsonAtomic(file: string, value: unknown) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value));
+  fs.renameSync(tmp, file);
+}
+
+function reportFile(id: string): string | null {
+  return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? path.join(REPORTS_DIR, `${id}.json`) : null;
+}
+
+function pruneReports() {
+  try {
+    const files = fs
+      .readdirSync(REPORTS_DIR)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => ({ file: f, mtime: fs.statSync(path.join(REPORTS_DIR, f)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    for (const { file } of files.slice(MAX_SAVED_REPORTS)) fs.rmSync(path.join(REPORTS_DIR, file), { force: true });
+  } catch {
+    /* pruning is best effort */
+  }
+}
+
+/** Save a report: updates the latest-report alias and adds it to the local report history. */
 export function saveLastTrendReport(report: TrendReport) {
   ensureDir(CACHE_DIR);
-  const tmp = `${LAST_REPORT_PATH}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(report));
-  fs.renameSync(tmp, LAST_REPORT_PATH);
+  writeJsonAtomic(LAST_REPORT_PATH, report);
+  ensureDir(REPORTS_DIR);
+  const file = reportFile(report.id);
+  if (file) {
+    writeJsonAtomic(file, report);
+    pruneReports();
+  }
 }
 
 export function readLastTrendReport(): TrendReport | null {
   try {
-    const raw = JSON.parse(fs.readFileSync(LAST_REPORT_PATH, "utf8")) as Partial<TrendReport>;
-    if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || typeof raw.query !== "string" || !raw.sources || !Array.isArray(raw.ideas) || !raw.costs) return null;
-    return raw as TrendReport;
+    const raw: unknown = JSON.parse(fs.readFileSync(LAST_REPORT_PATH, "utf8"));
+    return isTrendReport(raw) ? raw : null;
   } catch {
     return null;
   }
 }
 
+function summarizeReport(raw: TrendReport): TrendReportSummary {
+  return {
+    id: raw.id,
+    createdAt: raw.createdAt,
+    query: raw.query,
+    region: raw.region,
+    industry: raw.industry,
+    language: raw.language,
+    ideaCount: raw.ideas.length,
+    warningCount: raw.warnings.length,
+    totalUsd: raw.costs.totalUsd ?? 0,
+    model: raw.model.label ?? raw.model.providerLabel ?? "",
+  };
+}
+
+function historyReports(): TrendReport[] {
+  const out: TrendReport[] = [];
+  try {
+    for (const name of fs.readdirSync(REPORTS_DIR)) {
+      if (!name.endsWith(".json")) continue;
+      try {
+        const raw: unknown = JSON.parse(fs.readFileSync(path.join(REPORTS_DIR, name), "utf8"));
+        if (isTrendReport(raw)) out.push(raw);
+      } catch {
+        /* skip a corrupt or half-written file */
+      }
+    }
+  } catch {
+    /* no history folder yet */
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+}
+
+/** Saved reports, newest first. Only summary fields are returned. */
+export function listTrendReports(): TrendReportSummary[] {
+  const out = historyReports().map(summarizeReport);
+  // Reports saved before the history folder existed still live in trends-latest.json.
+  const latest = readLastTrendReport();
+  if (latest && !out.some((r) => r.id === latest.id)) out.push(summarizeReport(latest));
+  return out.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+}
+
+/** Remove one report from the local history; promotes the next newest report to latest. */
+export function deleteTrendReport(id: string): boolean {
+  const file = reportFile(id);
+  if (!file) return false;
+  let removed = false;
+  if (fs.existsSync(file)) {
+    fs.rmSync(file, { force: true });
+    removed = true;
+  }
+  if (readLastTrendReport()?.id === id) {
+    removed = true;
+    const remaining = historyReports();
+    if (remaining.length) writeJsonAtomic(LAST_REPORT_PATH, remaining[0]);
+    else fs.rmSync(LAST_REPORT_PATH, { force: true });
+  }
+  return removed;
+}
+
+/** A single saved report by id, or null when it is missing or the id is not a plain report id. */
+export function readTrendReport(id: string): TrendReport | null {
+  const file = reportFile(id);
+  if (!file) return null;
+  try {
+    const raw: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (isTrendReport(raw)) return raw;
+  } catch {
+    /* fall back to the latest-report alias below */
+  }
+  const latest = readLastTrendReport();
+  return latest?.id === id ? latest : null;
+}
+
 export function clearLastTrendReport() {
   fs.rmSync(LAST_REPORT_PATH, { force: true });
+  fs.rmSync(REPORTS_DIR, { recursive: true, force: true });
 }

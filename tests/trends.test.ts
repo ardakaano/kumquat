@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
 import { getSettings, saveSettings } from "@/lib/db/repo";
 import { callTregTool, TregError } from "@/lib/treg";
-import { clearLastTrendReport, parseSearchVideos, parseTrendingHashtags, parseTrendingSearches, parseViralSounds, readLastTrendReport, researchTrends } from "@/lib/trends";
+import { clearLastTrendReport, deleteTrendReport, listTrendReports, parseSearchVideos, parseTrendingHashtags, parseTrendingSearches, parseViralSounds, readLastTrendReport, readTrendReport, researchTrends } from "@/lib/trends";
 import { testKey } from "@/lib/keytest";
 import { parseVideoIdeasLoose } from "@/lib/providers/openrouter";
 import { DEFAULT_SETTINGS, type AppSettings } from "@/shared/types";
@@ -350,6 +350,82 @@ describe("trend research", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 502, code: "treg_failed" });
     expect(err.message).toMatch(/TREG_TOKEN/);
+  });
+});
+
+describe("report history", () => {
+  it("keeps every saved report, newest first, with a compact summary and full detail by id", async () => {
+    mockNetwork();
+    const first = await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    mockNetwork();
+    const second = await researchTrends({ query: "slow mornings", region: "US", industry: "education", includeVideos: false });
+
+    const list = listTrendReports();
+    expect(list.map((r) => r.id).sort()).toEqual([first.id, second.id].sort());
+    expect(list[0].createdAt).toBeGreaterThanOrEqual(list[1].createdAt);
+    const firstSummary = list.find((r) => r.id === first.id)!;
+    const secondSummary = list.find((r) => r.id === second.id)!;
+    expect(firstSummary).toMatchObject({ query: "ottoman coffee", region: "TR", industry: "", ideaCount: 2, warningCount: 0, model: "DeepSeek V4.1 Flash 1214" });
+    expect(secondSummary).toMatchObject({ query: "slow mornings", region: "US", industry: "education", ideaCount: 2 });
+    expect(secondSummary.totalUsd).toBeCloseTo(second.costs.totalUsd, 6);
+    expect(readTrendReport(first.id)?.ideas).toHaveLength(2);
+    expect(readTrendReport(second.id)?.query).toBe("slow mornings");
+    expect(readLastTrendReport()?.id).toBe(second.id);
+    expect(readTrendReport("../trends-latest")).toBeNull();
+    expect(readTrendReport("does-not-exist")).toBeNull();
+  });
+
+  it("deletes one report and promotes the newest remaining report to latest", async () => {
+    mockNetwork();
+    const first = await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    mockNetwork();
+    const second = await researchTrends({ query: "slow mornings", region: "US", industry: "", includeVideos: false });
+    mockNetwork();
+    const third = await researchTrends({ query: "coffee rituals", region: "TR", industry: "", includeVideos: false });
+
+    // Deleting an older report leaves the latest alias and the newer reports alone.
+    expect(deleteTrendReport(first.id)).toBe(true);
+    expect(listTrendReports().map((r) => r.id).sort()).toEqual([second.id, third.id].sort());
+    expect(readLastTrendReport()?.id).toBe(third.id);
+
+    // Deleting the latest report promotes the next newest one.
+    expect(deleteTrendReport(third.id)).toBe(true);
+    expect(readTrendReport(third.id)).toBeNull();
+    expect(readLastTrendReport()?.id).toBe(second.id);
+    expect(listTrendReports().map((r) => r.id)).toEqual([second.id]);
+
+    // Deleting the last report empties the history; unknown and unsafe ids are refused.
+    expect(deleteTrendReport(second.id)).toBe(true);
+    expect(listTrendReports()).toEqual([]);
+    expect(readLastTrendReport()).toBeNull();
+    expect(deleteTrendReport(second.id)).toBe(false);
+    expect(deleteTrendReport("../trends-latest")).toBe(false);
+  });
+
+  it("treats a pre-history latest report as part of the history and can delete it", async () => {
+    mockNetwork();
+    const report = await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    // Simulate a report saved before the history folder existed by removing its history copy.
+    const { default: fs } = await import("node:fs");
+    const { default: path } = await import("node:path");
+    const dir = path.join(process.env.KUMQUAT_DATA_DIR!, "cache", "trends");
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(readLastTrendReport()?.id).toBe(report.id);
+    expect(listTrendReports().map((r) => r.id)).toEqual([report.id]);
+    expect(readTrendReport(report.id)?.query).toBe("ottoman coffee");
+    expect(deleteTrendReport(report.id)).toBe(true);
+    expect(listTrendReports()).toEqual([]);
+    expect(readLastTrendReport()).toBeNull();
+  });
+
+  it("clears the saved history", async () => {
+    mockNetwork();
+    await researchTrends({ query: "ottoman coffee", region: "TR", industry: "", includeVideos: false });
+    expect(listTrendReports()).toHaveLength(1);
+    clearLastTrendReport();
+    expect(listTrendReports()).toEqual([]);
+    expect(readLastTrendReport()).toBeNull();
+    expect(readTrendReport("trend_any")).toBeNull();
   });
 });
 

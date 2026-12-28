@@ -8,10 +8,10 @@ Last full run: 28 Dec 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chro
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **180 passed**, 11 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Unit + integration (`npm test`) | **184 passed**, 11 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
 | Browser (`npm run test:e2e`, Chrome, 1280×800) | **15 passed** quick tests; with `E2E_GENERATE=1` **17 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Each run starts its own server on port 3100 with a throwaway env file, data folder and `.next-e2e` build, so it never touches your running app or real `.env` keys. Tests delete the projects they create |
 | `npm run typecheck` | clean |
-| `npm run lint` | 0 errors, 28 warnings (see Known issues) |
+| `npm run lint` | 0 errors, 27 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
 | Demo video, English | `samples/demo-en.mp4`: 27.5 MB, 44.01 s, 1080×1920, 30 fps, H.264 High + AAC 48 kHz, 1320/1320 frames, 11/11 validation checks |
 | Demo video, Türkçe | `samples/demo-tr.mp4`: 35.9 MB, 40.92 s, 1227/1227 frames, 11/11 checks, İ ı ş ğ ç ü render correctly |
@@ -48,7 +48,7 @@ Demo render time: about 2 minutes on the development machine for 44 s of video (
 - Explicit state machine, derived step staleness, atomic job claim, resume on restart, cancellation with abort signals, bounded retries with backoff, spend ceiling checked before every provider call, provider-call cache.
 - Adapters: Anthropic and OpenRouter (DeepSeek, MiniMax, custom models; schema-validated structured output, web-search plugin research only cites returned URL annotations), fal.ai, ElevenLabs (TTS, alignment, Scribe transcription). Configurable model IDs, prices, voice-model capabilities; the writing provider is chosen in Settings. OpenRouter responses that are cut off at the token limit are retried once with a doubled output budget; structurally broken JSON can be salvaged locally (complete, schema-valid trend ideas are kept instead of failing the whole report).
 - Settings has a sticky save bar (status: saved / unsaved changes / invalid values, Discard, Save changes, ⌘S / Ctrl+S). Leaving the page with unsaved edits — by click, browser back or reload — asks whether to stay, discard or save and leave.
-- Trend Radar (BYOK via treg.to): fetches TikTok trending searches, trending hashtags by market + industry, the viral sounds chart and an optional niche video search with the user's own `TREG_TOKEN`; every call is cost-capped, actual cost is read from `X-Treg-Cost-Micro`, failed sources become warnings, and the selected writing model turns the signals into grounded video ideas. Reports persist locally (`data/cache/trends-latest.json`). Tested against mocked HTTP; a live run on 28 Dec 2026 (TR, "ottoman history and food", OpenRouter + DeepSeek V4.1 Flash) returned all four sources, the niche videos and 5 ideas with no warnings and $0.0043 total cost.
+- Trend Radar (BYOK via treg.to): fetches TikTok trending searches, trending hashtags by market + industry, the viral sounds chart and an optional niche video search with the user's own `TREG_TOKEN`; every call is cost-capped, actual cost is read from `X-Treg-Cost-Micro`, failed sources become warnings, and the selected writing model turns the signals into grounded video ideas. Reports persist locally as a history (`data/cache/trends/<id>.json`, last 30; `trends-latest.json` keeps the newest). The Trend Radar page lists the saved reports (query, market, date, idea count, cost) and opens the selected report in a dialog on demand; a trash button deletes a report after confirmation (deleting the latest promotes the next newest report). Tested against mocked HTTP; a live run on 28 Dec 2026 (TR, "ottoman history and food", OpenRouter + DeepSeek V4.1 Flash) returned all four sources, the niche videos and 5 ideas with no warnings and $0.0043 total cost.
 - ffprobe validation, two-pass loudness normalisation, music ducking, Desktop launcher.
 
 ## Real keys: what was checked without spending anything
@@ -91,7 +91,7 @@ The default is Recraft V4.1 Flash ($0.007 per image), chosen from a seven-model 
 
 ## Known issues and limits
 
-- 28 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
+- 27 lint warnings: mostly `react-hooks/set-state-in-effect` (input drafts mirror server data). Behaviour is correct; a keyed-component refactor would remove them. The rest are unused variables and two `exhaustive-deps` notices.
 - A crash in the instant between a paid provider response and writing its file can lose that one response; the cache removes every other double-charge path.
 - Per-scene narration (the v3/v4 default here) is measured at scene level; word positions inside a scene are estimated and labelled as such.
 - Batch creation runs its rows inside one request, so a 100-row batch with URL/topic rows can take a while before the page redirects.

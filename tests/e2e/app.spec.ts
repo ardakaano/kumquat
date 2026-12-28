@@ -404,6 +404,8 @@ test("trend radar: explains BYOK setup, uses the affiliate link and keeps resear
   await expect(page.getByText(/affiliate link/).first()).toBeVisible();
   await expect(page.getByLabel("Niche or topic")).toBeVisible();
   await expect(page.getByRole("button", { name: /Research trends/ })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Report history" })).toBeVisible();
+  await expect(page.getByText("0 saved")).toBeVisible();
   await expect(page.getByText(/No report yet/)).toBeVisible();
 });
 

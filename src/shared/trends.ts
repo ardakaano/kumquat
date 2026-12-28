@@ -166,6 +166,20 @@ export interface TrendReport {
   aiAssisted: boolean;
 }
 
+/** Compact row for the saved-report history list. */
+export interface TrendReportSummary {
+  id: string;
+  createdAt: number;
+  query: string;
+  region: TrendRegion;
+  industry: TrendIndustry;
+  language: "tr" | "en";
+  ideaCount: number;
+  warningCount: number;
+  totalUsd: number;
+  model: string;
+}
+
 /** Compact signal summary handed to the writing model (no raw provider payloads, no private data). */
 export interface TrendSignalSummary {
   query: string;
