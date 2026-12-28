@@ -69,6 +69,60 @@ test("navigation works and nothing 404s at 1280px", async ({ page }) => {
   }
 });
 
+test("templates: create a template, use it in the wizard, import and delete one", async ({ page }) => {
+  await page.goto("/templates");
+  await expect(page.getByRole("heading", { name: "Templates", level: 1 })).toBeVisible();
+
+  // New template from the form
+  await page.getByRole("button", { name: "New template" }).first().click();
+  await expect(page.getByRole("heading", { name: "New template" })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("E2E weekly explainer");
+  await page.getByLabel("Description (optional)", { exact: true }).fill("Created in a browser test");
+  await page.getByLabel("Starts from", { exact: true }).selectOption("topic");
+  await page.getByLabel("Language", { exact: true }).selectOption("tr");
+  await page.getByLabel("Style", { exact: true }).selectOption("vintage-engraving");
+  await page.getByLabel("Format", { exact: true }).selectOption("16:9");
+  await page.getByLabel("Target length (seconds)", { exact: true }).fill("30");
+  await page.getByLabel("Captions", { exact: true }).selectOption("word");
+  await page.getByRole("switch", { name: "Show the hook as an on-screen title" }).click();
+  await page.getByRole("button", { name: "Create template" }).click();
+  await expect(page.getByRole("heading", { name: "New template" })).toHaveCount(0);
+
+  const yours = page.getByRole("region", { name: /Your templates/ });
+  const card = yours.getByRole("listitem").filter({ hasText: "E2E weekly explainer" });
+  await expect(card).toBeVisible();
+  for (const text of ["Topic to Video", "Türkçe", "30s", "16:9", "Vintage Engraving", "captions: word"]) await expect(card).toContainText(text);
+
+  // Use template opens the wizard with the template's values
+  await card.getByRole("link", { name: /Use template/ }).click();
+  await expect(page).toHaveURL(/\/new\?template=e2e-weekly-explainer$/);
+  await expect(page.getByLabel("Topic", { exact: true })).toBeVisible(); // topic mode was applied; wizard starts at Source
+
+  // Import JSON from the templates page
+  await page.goto("/templates");
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await page.getByLabel("Template JSON").fill(JSON.stringify({ name: "Imported template", description: "Pasted in a test", style: "minimal-illustrated", language: "en", targetSeconds: 20, mode: "script" }));
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const imported = page.getByRole("region", { name: /Your templates/ }).getByRole("listitem").filter({ hasText: "Imported template" });
+  await expect(imported).toBeVisible();
+  await expect(imported).toContainText("20s");
+
+  // A broken import explains what is wrong and adds nothing
+  await page.getByRole("button", { name: "Import JSON" }).click();
+  await page.getByLabel("Template JSON").fill(JSON.stringify({ name: "Broken import", targetSeconds: 2 }));
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText(/targetSeconds is at least 10/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Broken import")).toHaveCount(0);
+
+  // Delete the imported template after confirmation
+  await page.getByRole("button", { name: "Delete Imported template" }).click();
+  await expect(page.getByRole("heading", { name: /Delete “Imported template”/ })).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("region", { name: /Your templates/ }).getByRole("listitem").filter({ hasText: "Imported template" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /Your templates/ })).toContainText("E2E weekly explainer");
+});
+
 test("wizard → storyboard → editor, script stays locked, keyboard works", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

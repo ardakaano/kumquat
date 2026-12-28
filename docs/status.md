@@ -8,8 +8,8 @@ Last full run: 28 Dec 2026, macOS (Apple silicon), Node 25.9, FFmpeg 9.0.2, Chro
 
 | Check | Result |
 |---|---|
-| Unit + integration (`npm test`) | **184 passed**, 11 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
-| Browser (`npm run test:e2e`, Chrome, 1280×800) | **15 passed** quick tests; with `E2E_GENERATE=1` **17 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Each run starts its own server on port 3100 with a throwaway env file, data folder and `.next-e2e` build, so it never touches your running app or real `.env` keys. Tests delete the projects they create |
+| Unit + integration (`npm test`) | **196 passed**, 12 files, ~30 s, isolated temp data dir (never touches your real `.env` or `data/`) |
+| Browser (`npm run test:e2e`, Chrome, 1280×800) | **16 passed** quick tests; with `E2E_GENERATE=1` **18 passed** including a full DEMO render through the UI (4.0 min) and an uploaded-MP3 render (51 s). Each run starts its own server on port 3100 with a throwaway env file, data folder and `.next-e2e` build, so it never touches your running app or real `.env` keys. Tests delete the projects they create |
 | `npm run typecheck` | clean |
 | `npm run lint` | 0 errors, 27 warnings (see Known issues) |
 | `npm run build` | production build succeeds, no warnings |
@@ -37,7 +37,7 @@ Demo render time: about 2 minutes on the development machine for 44 s of video (
 ## Implemented
 
 **Product**
-- Five input modes plus CSV batch; wizard (Mode → Source → Settings → Illustrations → Script → Storyboard); Projects library with search and grid/list; Templates; Style Library; Settings.
+- Five input modes plus CSV batch; wizard (Mode → Source → Settings → Illustrations → Script → Storyboard); Projects library with search and grid/list; Templates (six built-in plus your own: create from a form, duplicate, import one or many from JSON, edit, export, delete; `Use template` opens the wizard prefilled — custom templates are stored in SQLite and resolved by the wizard after `/api/templates` loads); Style Library; Settings.
 - Editor: storyboard with drag reorder, split, merge, per-scene regenerate, style override, image upload; Remotion Player preview with safe-area guides, caption toggle and canvas ratio; waveform with scene boundaries and selectable, nudgeable caption words; pipeline, cost and validation views; keyboard shortcuts; collapsible panes; narrow-screen notice.
 - Keep Original Script lock, Polish copy / Fit to duration / Preserve verbatim with diff and version history.
 - Four built-in styles plus your own: add a style by describing it in words (free), letting the selected writing model expand your words (one small paid call, pennies, only on click), pasting or uploading JSON (one or many, all or nothing), copying an existing style, or picking the palette from an image (in the browser). Edit, duplicate, export, delete (refused while a project, a scene override or the Settings default uses it). Per-project style bible (notes, extra prompt, up to 6 reference images).

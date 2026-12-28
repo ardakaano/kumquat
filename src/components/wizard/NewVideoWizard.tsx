@@ -31,6 +31,7 @@ import { ErrorNote, Field, NativeSelect, Note, PageHeader, Segmented } from "@/c
 import { LanguageConfirm, VoicePicker } from "@/components/common/Confirmations";
 import { ImageModelPicker } from "@/components/common/ImageModelPicker";
 import { CaptionDesigner } from "@/components/common/CaptionDesigner";
+import { useTemplates } from "@/components/common/templates";
 import { useStyles } from "@/components/common/styles";
 import { Dropzone } from "./Dropzone";
 import { RewriteDialog } from "./RewriteDialog";
@@ -190,6 +191,7 @@ export function NewVideoWizard() {
 
   const upd = useCallback((p: Partial<Form>) => setF((s) => ({ ...s, ...p })), []);
   useStyles();
+  const { loading: templatesLoading } = useTemplates();
   const { data: health } = useApi<Health>("/api/health");
   const { data: settingsData } = useApi<{ settings: AppSettings }>("/api/settings");
   const settings = settingsData?.settings;
@@ -203,6 +205,10 @@ export function NewVideoWizard() {
   // one-time boot: template/style/mode from the URL, or resume a draft
   useEffect(() => {
     if (booted.current || !settings || !health) return;
+    const templateParam = params.get("template");
+    const tpl = templateById(templateParam);
+    // Custom templates come from /api/templates; wait for that list before deciding the URL has no template.
+    if (templateParam && !tpl && templatesLoading) return;
     booted.current = true;
     const next: Partial<Form> = {
       language: settings.defaults.language,
@@ -212,7 +218,6 @@ export function NewVideoWizard() {
       captionStyle: settings.defaults.captionStyle,
       demo: !health.allKeys,
     };
-    const tpl = templateById(params.get("template"));
     if (tpl) Object.assign(next, { mode: tpl.mode, language: tpl.language, style: tpl.style, format: tpl.format, targetSeconds: tpl.targetSeconds, captionStyle: tpl.captionStyle, hookTitle: tpl.hookTitle });
     const styleParam = params.get("style");
     if (styleParam && /^[a-z0-9][a-z0-9-]{1,47}$/.test(styleParam)) next.style = styleParam as StyleId;
@@ -269,7 +274,7 @@ export function NewVideoWizard() {
         })
         .catch(() => toast.error("Could not resume that draft."));
     }
-  }, [settings, health, params]);
+  }, [settings, health, params, templatesLoading]);
 
   useEffect(() => {
     if (health && !demoTouched.current && booted.current && !idRef.current) upd({ demo: !health.allKeys });
