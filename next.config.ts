@@ -18,6 +18,9 @@ export default function config(phase: string): NextConfig {
       },
     },
     serverExternalPackages: ["sharp", "unpdf", "mammoth", "linkedom"],
+    experimental: {
+      agentUpgrade: "security",
+    },
     allowedDevOrigins: ["127.0.0.1", "localhost"],
     poweredByHeader: false,
     devIndicators: false,
